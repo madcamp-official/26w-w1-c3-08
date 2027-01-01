@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>레버리지 서바이벌</title>
+  <style>
+    body { font-family: sans-serif; max-width: 420px; margin: 40px auto; padding: 0 16px; }
+    label { display: block; margin-top: 12px; }
+    input, button { width: 100%; padding: 10px; font-size: 16px; box-sizing: border-box; }
+    button { margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <h1>레버리지 서바이벌</h1>
+  <p id="status">서버 연결 중...</p>
+
+  <form id="form">
+    <label>담보금 (만 원) <input id="margin" type="number" value="100"></label>
+    <label>배율 (1~20) <input id="leverage" type="number" value="10"></label>
+    <label>가격 변화 (%) <input id="change" type="number" step="any" value="5"></label>
+    <button>롱 결과 계산</button>
+  </form>
+  <h2 id="result"></h2>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    // 1. 페이지가 열리면 서버가 켜져 있는지 확인
+    fetch("/api/health")
+      .then((res) => res.json())
+      .then((data) => { $("status").textContent = data.message; })
+      .catch(() => { $("status").textContent = "서버에 연결할 수 없습니다."; });
+
+    // 2. 버튼을 누르면 입력값을 서버로 보내고, 답을 화면에 표시
+    $("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch("/api/long", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            margin: $("margin").valueAsNumber,
+            leverage: $("leverage").valueAsNumber,
+            change: $("change").valueAsNumber,
+          }),
+        });
+        const data = await res.json();
+        $("result").textContent = !res.ok
+          ? data.error
+          : data.liquidated
+            ? `청산! ${data.pnl}만 원`
+            : `손익: ${data.pnl}만 원`;
+      } catch {
+        $("result").textContent = "서버에 연결할 수 없습니다.";
+      }
+    });
+  </script>
+</body>
+</html>
