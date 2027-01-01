@@ -1,60 +1,115 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>레버리지 서바이벌</title>
-  <style>
-    body { font-family: sans-serif; max-width: 420px; margin: 40px auto; padding: 0 16px; }
-    label { display: block; margin-top: 12px; }
-    input, button { width: 100%; padding: 10px; font-size: 16px; box-sizing: border-box; }
-    button { margin-top: 16px; }
-  </style>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Leverage Survival</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <h1>레버리지 서바이벌</h1>
-  <p id="status">서버 연결 중...</p>
+  <header class="header">
+    <a class="brand" href="/"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>LEVERAGE SURVIVAL</a>
+    <div id="header-market" class="header-market" hidden>
+      <span class="divider"></span><span class="badge">SIMULATION</span><strong id="symbol"></strong>
+      <button id="end" class="danger-quiet">End Simulation</button>
+    </div>
+  </header>
 
-  <form id="form">
-    <label>담보금 (만 원) <input id="margin" type="number" value="100"></label>
-    <label>배율 (1~20) <input id="leverage" type="number" value="10"></label>
-    <label>가격 변화 (%) <input id="change" type="number" step="any" value="5"></label>
-    <button>롱 결과 계산</button>
-  </form>
-  <h2 id="result"></h2>
+  <main id="home" class="home" hidden>
+    <section class="hero">
+      <h1>과거 시장에서 선물거래를 연습하세요</h1>
+      <form id="start-form">
+        <button class="primary play" id="play" type="submit">▶ &nbsp; PLAY</button>
+        <div class="setup">
+          <label>Initial Seed <span class="muted">(USDT)</span>
+            <input id="seed" type="number" min="10" max="1000000" step="0.01" value="1000" required>
+          </label>
+          <fieldset><legend>Trading Pair</legend><div id="pairs" class="segments"></div></fieldset>
+        </div>
+      </form>
+      <div id="active" class="active" hidden>
+        <span>진행 중인 시뮬레이션이 있습니다.</span>
+        <button id="resume" class="primary">이어하기</button>
+      </div>
+      <p id="home-error" class="error" role="alert"></p>
+      <p class="notice">실거래가 아닌 가상 시뮬레이션입니다. 프로토타입은 샘플 시세를 사용합니다.</p>
+    </section>
+  </main>
 
-  <script>
-    const $ = (id) => document.getElementById(id);
+  <main id="simulation" class="simulation" hidden>
+    <div class="market-strip panel">
+      <div class="metric"><span>Last</span><strong id="last"></strong></div>
+      <div class="metric"><span>Mark</span><strong id="mark"></strong></div>
+      <div class="metric clock"><span>시장 시각</span><time id="time"></time></div>
+      <div class="replay"><span id="replay-status">Replay</span><button id="pause"></button>
+        <div id="speeds" class="segments" aria-label="재생 배속">
+          <button data-speed="1">1×</button><button data-speed="5">5×</button><button data-speed="20">20×</button>
+        </div>
+      </div>
+    </div>
+    <p id="connection" class="error connection" role="alert" hidden></p>
+    <div class="workspace">
+      <section class="chart panel" aria-label="캔들 차트">
+        <div class="chart-head">
+          <div id="intervals" class="segments" aria-label="캔들 간격">
+            <button data-interval="1m" aria-pressed="true">1m</button><button data-interval="5m">5m</button>
+            <button data-interval="15m">15m</button><button data-interval="1h">1h</button>
+          </div>
+          <span id="ohlc" class="ohlc"></span><button id="chart-live" class="quiet" hidden>최신 봉</button>
+        </div>
+        <div class="plot"><canvas id="chart" role="img" aria-label="가격 캔들과 거래량 차트"></canvas></div>
+      </section>
 
-    // 1. 페이지가 열리면 서버가 켜져 있는지 확인
-    fetch("/api/health")
-      .then((res) => res.json())
-      .then((data) => { $("status").textContent = data.message; })
-      .catch(() => { $("status").textContent = "서버에 연결할 수 없습니다."; });
+      <section class="order panel">
+        <h2>ORDER</h2>
+        <div class="order-settings">
+          <button id="isolated">Isolated <span>ⓘ</span></button><button id="leverage"></button>
+        </div>
+        <div id="order-types" class="segments">
+          <button data-type="MARKET" aria-pressed="true">Market</button><button data-type="LIMIT" aria-pressed="false">Limit</button>
+        </div>
+        <form id="order-form">
+          <label id="price-field" class="field" hidden>Price <div><input id="price" type="number" min="0.1" step="0.1" inputmode="decimal"><span>USDT</span></div></label>
+          <label class="field">Size <div><input id="quantity" type="number" min="0.001" step="0.001" placeholder="0.000" inputmode="decimal"><span id="base-asset">BTC</span></div></label>
+          <label class="size-range"><span class="visually-hidden">최대 주문 수량에 대한 비율</span><input id="size-range" type="range" min="0" max="100" value="0"></label>
+          <div class="range-labels"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+          <div class="order-line"><span>Available</span><strong id="order-available"></strong></div>
+          <div class="order-actions"><button class="long" value="BUY">Buy / Long</button><button class="short" value="SELL">Sell / Short</button></div>
+        </form>
+        <p id="order-message" role="status" class="order-message"></p>
+        <dl class="estimate">
+          <div><dt>Liq. Price <small>Long / Short</small></dt><dd id="quote-liq">—</dd></div>
+          <div><dt>Margin <small>Long / Short</small></dt><dd id="quote-cost">—</dd></div>
+          <div><dt>Fee <small>USDT</small></dt><dd id="quote-fee">—</dd></div>
+        </dl>
+      </section>
+    </div>
+    <section class="account panel" aria-label="잔고">
+      <div><span>Wallet Balance</span><strong id="wallet"></strong></div>
+      <div><span>Available</span><strong id="available"></strong></div>
+      <div><span>Equity</span><strong id="equity"></strong></div>
+      <div><span>Unrealized PNL</span><strong id="pnl"></strong></div>
+    </section>
+    <section class="positions panel">
+      <div class="table-tabs">
+        <button id="positions-tab" aria-pressed="true">Positions (0)</button>
+        <button id="orders-tab" aria-pressed="false">Open Orders (0)</button>
+      </div>
+      <div id="table" class="table-scroll"></div>
+    </section>
+  </main>
 
-    // 2. 버튼을 누르면 입력값을 서버로 보내고, 답을 화면에 표시
-    $("form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      try {
-        const res = await fetch("/api/long", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            margin: $("margin").valueAsNumber,
-            leverage: $("leverage").valueAsNumber,
-            change: $("change").valueAsNumber,
-          }),
-        });
-        const data = await res.json();
-        $("result").textContent = !res.ok
-          ? data.error
-          : data.liquidated
-            ? `청산! ${data.pnl}만 원`
-            : `손익: ${data.pnl}만 원`;
-      } catch {
-        $("result").textContent = "서버에 연결할 수 없습니다.";
-      }
-    });
-  </script>
+  <dialog id="dialog">
+    <form id="dialog-form">
+      <div class="dialog-head"><h2 id="dialog-title"></h2><button id="dialog-x" type="button" class="quiet" aria-label="닫기">✕</button></div>
+      <div id="dialog-content" class="dialog-content"></div>
+      <p id="dialog-error" class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="dialog-cancel" type="button">Cancel</button>
+        <button id="dialog-submit" class="primary"></button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

@@ -112,24 +112,31 @@ CREATE TABLE users (
 
 ### 실행 방법
 
-```bash
-# 환경 설정
-cp .env.example .env
+Node.js 24 이상이 필요합니다. 프로젝트 루트에서 아래 명령을 실행하고
+[localhost:3000](http://localhost:3000)을 엽니다.
 
-# 의존성 설치
-npm install   # 또는 pip install -r requirements.txt 등
-
-# 실행
-npm run dev
+```powershell
+Set-Location backend
+npm.cmd ci
+npm.cmd start
 ```
+
+BTCUSDT 또는 ETHUSDT를 골라 시작하면 샘플 시세가 재생됩니다. 재생 중이나 일시정지 상태에서
+시장가와 지정가 주문을 낼 수 있습니다. 지정가 주문은 Open Orders에서 취소할 수 있습니다.
+세션과 주문 기록은 첫 실행 때 생성되는 `backend/data/prototype.sqlite`에 저장됩니다.
+같은 브라우저에서 새로고침하면 진행 중인 세션을 이어갈 수 있습니다.
+서버가 종료되거나 브라우저와 연결이 10초 이상 끊기면 세션은 일시정지 상태에서 이어집니다.
+
+시세는 서버에서 생성한 재현 가능한 샘플입니다. Mark 가격, 증거금, 수수료 및 청산은
+시연용으로 단순화되어 있습니다.
 
 ### 기술 스택
 
 | 분류 | 사용 기술 |
 |---|---|
-| Frontend |  |
-| Backend |  |
-| Database |  |
+| Frontend | HTML, CSS, Vanilla JavaScript, Canvas 2D |
+| Backend | Node.js, Express |
+| Database | SQLite (`node:sqlite`) |
 | Deployment |  |
 | 기타 |  |
 
