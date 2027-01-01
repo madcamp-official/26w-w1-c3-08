@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>상점 - 레버리지 서바이벌</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="main.html"><span>LS</span>레버리지 서바이벌</a>
+      <div class="badge">시연 모드</div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <h1>상점</h1>
+    <div>게임 토큰과 프로필 꾸미기 상품을 둘러보세요. 실제 결제는 진행되지 않아요.</div>
+
+    <div class="info">
+      <div class="card">보유 토큰<b id="tokens">-</b></div>
+      <div class="card">
+        토큰이 부족한가요?
+        <div class="actions"><button id="free" class="primary">무료로 3개까지 채우기</button></div>
+      </div>
+    </div>
+    <div class="message" id="message" role="status"></div>
+
+    <div class="cards" id="products"></div>
+    <div class="actions"><a class="link" href="main.html">메인으로</a></div>
+
+    <dialog id="product">
+      <h2 id="product-name"></h2>
+      <p id="product-price"></p>
+      <p><b>시연용이라 결제되지 않습니다.</b></p>
+      <div class="actions"><button class="plain" data-close>닫기</button></div>
+    </dialog>
+  </div>
+
+  <script src="js/common.js"></script>
+  <script src="js/shop.js"></script>
+</body>
+</html>
