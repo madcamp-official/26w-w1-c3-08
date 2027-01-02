@@ -1,0 +1,40 @@
+/* 담당: A | 첫 페이지, 로그인, 회원가입 화면 */
+
+/* 헤더와 기본 배치 */
+header { background: #0e1828; border-bottom: 1px solid #22314a; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+header .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; padding-bottom: 12px; }
+.logo { display: flex; align-items: center; gap: 8px; color: inherit; font-weight: 700; text-decoration: none; }
+.logo span { background: #22e0bd; color: #06251f; border-radius: 4px; padding: 1px 7px; font-size: 13px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+h1 { font-size: 36px; line-height: 1.3; margin: 0 0 10px; }
+h2 { font-size: 17px; margin: 0; }
+p { margin: 0; }
+.panel { background: #0e1828; border: 1px solid #22314a; border-radius: 8px; padding: 18px; }
+
+/* 첫 페이지 */
+.hero { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: center; padding: 56px 0 32px; }
+.hero .buttons { margin-top: 24px; }
+.hero svg { display: block; width: 100%; }
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding-bottom: 32px; }
+.features p { margin-top: 6px; }
+@media (max-width: 720px) {
+  .hero, .features { grid-template-columns: minmax(0, 1fr); }
+  .hero { padding-top: 32px; }
+}
+
+/* 로그인, 회원가입 */
+.auth { max-width: 420px; margin: 56px auto 32px; padding: 28px; }
+.auth h1 { font-size: 26px; margin-bottom: 4px; }
+.auth .primary { width: 100%; margin-top: 18px; }
+.auth a:not(.button) { color: #22e0bd; }
+label { display: block; margin-top: 14px; font-weight: 600; }
+input { width: 100%; height: 42px; margin-top: 4px; padding: 0 12px; background: #080f1c; color: inherit; border: 1px solid #2c3f5e; border-radius: 6px; font: inherit; }
+.notice { margin-top: 14px; font-size: 13px; }
+.message { margin-top: 12px; color: #22e0bd; }
+.message:empty { display: none; }
+.message.error { color: #f6707b; }
+.switch { margin-top: 18px; text-align: center; }
+@media (max-width: 720px) {
+  .auth { margin-top: 32px; padding: 20px; }
+}

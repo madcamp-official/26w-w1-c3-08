@@ -1,0 +1,56 @@
+/* 담당: B | 게임 화면 */
+
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 12px; background: #080f1c; color: #f1f5fb; font: 14px/1.5 system-ui, "Malgun Gothic", sans-serif; font-variant-numeric: tabular-nums; }
+.page { max-width: 1280px; margin: 0 auto; display: grid; gap: 10px; }
+.panel { background: #0e1828; border: 1px solid #22314a; border-radius: 8px; }
+.muted { color: #93a3bb; }
+.up { color: #22e0bd; }
+.down { color: #f6707b; }
+button, select, input { font: inherit; color: inherit; background: #131f33; border: 1px solid #22314a; border-radius: 6px; height: 38px; padding: 0 12px; }
+button { cursor: pointer; font-weight: 600; }
+button.on { background: #0f4a43; border-color: #22c9a9; color: #3cf0cd; }
+:focus-visible { outline: 2px solid #22e0bd; outline-offset: 1px; }
+
+/* 맨 위: 가격과 재생 */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 14px; }
+.top b { font-size: 18px; margin-left: 6px; }
+.play { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+
+/* 차트와 주문 */
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 10px; }
+.frames { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #22314a; }
+#ohlc { margin-left: 8px; font-size: 13px; }
+#chart { display: block; width: 100%; height: 400px; }
+.order { padding: 12px; }
+.order h2 { font-size: 14px; margin: 0 0 8px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.box { display: flex; align-items: center; height: 38px; padding: 0 12px; background: #131f33; border: 1px solid #22314a; border-radius: 6px; font-weight: 600; }
+.field { display: grid; grid-template-columns: 56px 1fr 40px; align-items: center; gap: 8px; margin-top: 8px; }
+#slider { width: 100%; height: 24px; padding: 0; margin: 10px 0 0; accent-color: #22e0bd; }
+.line { display: flex; justify-content: space-between; gap: 8px; }
+.small { font-size: 12px; }
+.order .line { margin: 4px 0; }
+#long, #short { height: 42px; color: #fff; border: 0; }
+#long { background: #128a6c; }
+#short { background: #b53a50; }
+.result { border-top: 1px solid #22314a; margin-top: 12px; padding-top: 8px; }
+
+/* 잔액과 포지션 */
+.wallet { display: grid; grid-template-columns: repeat(4, 1fr); padding: 10px 0; }
+.wallet div { padding: 0 16px; border-left: 1px solid #22314a; }
+.wallet div:first-child { border: 0; }
+.wallet b { display: block; font-size: 17px; }
+.tabs { display: flex; gap: 8px; padding: 0 12px; border-bottom: 1px solid #22314a; }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; height: 44px; color: #93a3bb; }
+.tabs button.on { color: #22e0bd; border-color: #22e0bd; }
+#empty { padding: 28px 16px; text-align: center; }
+
+@media (max-width: 760px) {
+  .main { grid-template-columns: minmax(0, 1fr); }
+  .play { margin-left: 0; }
+  #chart { height: 320px; }
+  .wallet { grid-template-columns: 1fr 1fr; row-gap: 12px; }
+  .wallet div:nth-child(3) { border: 0; }
+}

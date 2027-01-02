@@ -1,0 +1,10 @@
+/* 담당: 공통 | 색, 글꼴, 버튼 기본값만. 수정 전에 서로 말하기 */
+
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; background: #080f1c; color: #f1f5fb; font: 15px/1.6 system-ui, "Malgun Gothic", sans-serif; word-break: keep-all; }
+.muted { color: #93a3bb; }
+button, .button { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 18px; border: 1px solid #2c3f5e; border-radius: 6px; background: #131f33; color: inherit; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.primary { background: #128a6c; border-color: #128a6c; color: #fff; }
+button:hover, .button:hover { border-color: #22e0bd; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+:focus-visible { outline: 2px solid #22e0bd; outline-offset: 2px; }

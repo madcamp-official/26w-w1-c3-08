@@ -4,37 +4,74 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>랭킹 - 레버리지 서바이벌</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="css/style.css">
+  <style>
+    * { box-sizing: border-box; min-width: 0; }
+    body { margin: 0; background: #080f1c; color: #f1f5fb; font: 15px/1.6 system-ui, "Malgun Gothic", sans-serif; word-break: keep-all; }
+    header { background: #0e1828; border-bottom: 1px solid #22314a; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+    header .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; padding-bottom: 12px; }
+    .logo { display: flex; align-items: center; gap: 8px; color: inherit; font-weight: 700; text-decoration: none; }
+    .logo span { background: #22e0bd; color: #06251f; border-radius: 4px; padding: 1px 7px; font-size: 13px; }
+    h1 { font-size: 36px; line-height: 1.3; margin: 0 0 10px; }
+    h2 { font-size: 17px; margin: 0; }
+    p { margin: 0; }
+    .muted { color: #93a3bb; }
+    .panel { background: #0e1828; border: 1px solid #22314a; border-radius: 8px; padding: 18px; }
+    button, .button { display: inline-flex; align-items: center; justify-content: center; height: 42px; padding: 0 18px; border: 1px solid #2c3f5e; border-radius: 6px; background: #131f33; color: inherit; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+    button:hover, .button:hover { border-color: #22e0bd; }
+    :focus-visible { outline: 2px solid #22e0bd; outline-offset: 2px; }
+
+    .welcome { padding: 40px 0 20px; }
+    .best b { display: block; font-size: 26px; line-height: 1.5; color: #22e0bd; }
+    .list { margin: 12px 0 32px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 12px 8px; border-bottom: 1px solid #22314a; text-align: right; }
+    th { color: #93a3bb; font-size: 13px; font-weight: 500; }
+    th:nth-child(-n+2), td:nth-child(-n+2) { text-align: left; }
+    td:nth-child(2) { overflow-wrap: anywhere; }
+    .up { color: #22e0bd; }
+    .down { color: #f6707b; }
+  </style>
 </head>
 <body>
   <header>
     <div class="wrap">
       <a class="logo" href="main.html"><span>LS</span>레버리지 서바이벌</a>
-      <div class="badge">시연 모드</div>
+      <a class="button" href="main.html">메인으로</a>
     </div>
   </header>
 
   <div class="wrap">
-    <h1>랭킹</h1>
-    <div>수익률 기준 전체 순위와 나의 최고 전적을 확인하세요.</div>
-
-    <div class="info">
-      <div class="card">내 최고 전적<b id="best">-</b></div>
+    <div class="welcome">
+      <h1>랭킹</h1>
+      <p class="muted">수익률 기준 전체 순위와 나의 최고 전적을 확인하세요.</p>
     </div>
-
-    <div class="card position">
+    <div class="panel best"><span class="muted">내 최고 전적</span><b>아직 없음</b></div>
+    <div class="panel list">
       <table>
         <thead><tr><th>순위</th><th>닉네임</th><th>수익률</th><th>라운드</th></tr></thead>
         <tbody id="list"></tbody>
       </table>
-      <div class="message" id="message" role="status">불러오는 중...</div>
     </div>
-
-    <div class="actions"><a class="link" href="main.html">메인으로</a></div>
   </div>
 
-  <script src="js/common.js"></script>
-  <script src="js/ranking.js"></script>
+  <script>
+    const percent = (n) => (n > 0 ? "+" : "") + n.toFixed(2) + "%";
+
+    // 예시 순위
+    const rankings = [
+      { nickname: "캔들러너", returnRate: 14.2, round: 4 },
+      { nickname: "마켓웨이브", returnRate: 9.8, round: 3 },
+      { nickname: "롱숏연습생", returnRate: -6.45, round: 2 },
+    ];
+
+    rankings.forEach((record, i) => {
+      const row = document.getElementById("list").insertRow();
+      for (const value of [i + 1, record.nickname, percent(record.returnRate), record.round]) {
+        row.insertCell().textContent = value;
+      }
+      row.cells[2].className = record.returnRate > 0 ? "up" : "down";
+    });
+  </script>
 </body>
 </html>

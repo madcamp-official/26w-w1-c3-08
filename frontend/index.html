@@ -1,10 +1,49 @@
 <!DOCTYPE html>
+<!-- 담당: A | 첫 페이지 -->
 <html lang="ko">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>레버리지 서바이벌</title>
-  <!-- 로그인 화면을 만들 자리. 지금은 바로 메인으로 이동 -->
-  <meta http-equiv="refresh" content="0; url=main.html">
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/auth.css">
 </head>
-<body><a href="main.html">메인으로 이동</a></body>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="logo" href="index.html"><span>LS</span>레버리지 서바이벌</a>
+      <div class="buttons">
+        <a class="button" href="signup.html">회원가입</a>
+        <a class="button primary" href="login.html">로그인</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="hero">
+      <div>
+        <h1>레버리지 서바이벌</h1>
+        <p class="muted">5분 동안 가상의 가격 그래프를 보고 롱·숏을 선택하세요. 라운드를 이어가거나 전적을 등록해 순위에 도전할 수 있어요.</p>
+        <div class="buttons">
+          <a class="button primary" href="login.html">로그인하고 시작하기</a>
+          <a class="button" href="signup.html">회원가입</a>
+        </div>
+      </div>
+      <div class="panel">
+        <svg viewBox="0 0 400 210" aria-hidden="true">
+          <path d="M0 50H400M0 100H400M0 150H400" stroke="#1d2b42"/>
+          <path d="M12 153V189" stroke="#22d3a6"/><rect x="6" y="162" width="12" height="18" fill="#22d3a6"/><path d="M32 153V183" stroke="#f6707b"/><rect x="26" y="162" width="12" height="12" fill="#f6707b"/><path d="M52 138V183" stroke="#22d3a6"/><rect x="46" y="147" width="12" height="27" fill="#22d3a6"/><path d="M72 138V165" stroke="#f6707b"/><rect x="66" y="147" width="12" height="9" fill="#f6707b"/><path d="M92 123V165" stroke="#22d3a6"/><rect x="86" y="132" width="12" height="24" fill="#22d3a6"/><path d="M112 123V150" stroke="#f6707b"/><rect x="106" y="132" width="12" height="9" fill="#f6707b"/><path d="M132 111V150" stroke="#22d3a6"/><rect x="126" y="120" width="12" height="21" fill="#22d3a6"/><path d="M152 111V144" stroke="#f6707b"/><rect x="146" y="120" width="12" height="15" fill="#f6707b"/><path d="M172 126V159" stroke="#f6707b"/><rect x="166" y="135" width="12" height="15" fill="#f6707b"/><path d="M192 129V159" stroke="#22d3a6"/><rect x="186" y="138" width="12" height="12" fill="#22d3a6"/><path d="M212 105V147" stroke="#22d3a6"/><rect x="206" y="114" width="12" height="24" fill="#22d3a6"/><path d="M232 90V123" stroke="#22d3a6"/><rect x="226" y="99" width="12" height="15" fill="#22d3a6"/><path d="M252 90V120" stroke="#f6707b"/><rect x="246" y="99" width="12" height="12" fill="#f6707b"/><path d="M272 81V120" stroke="#22d3a6"/><rect x="266" y="90" width="12" height="21" fill="#22d3a6"/><path d="M292 81V111" stroke="#f6707b"/><rect x="286" y="90" width="12" height="12" fill="#f6707b"/><path d="M312 69V111" stroke="#22d3a6"/><rect x="306" y="78" width="12" height="24" fill="#22d3a6"/><path d="M332 69V96" stroke="#f6707b"/><rect x="326" y="78" width="12" height="9" fill="#f6707b"/><path d="M352 57V96" stroke="#22d3a6"/><rect x="346" y="66" width="12" height="21" fill="#22d3a6"/><path d="M372 45V75" stroke="#22d3a6"/><rect x="366" y="54" width="12" height="12" fill="#22d3a6"/>
+          <path d="M0 54H400" stroke="#22e0bd" stroke-dasharray="3 3"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="features">
+      <div class="panel"><h2>라운드당 5분</h2><p class="muted">짧은 시간 안에 판단하고 결과를 확인해요.</p></div>
+      <div class="panel"><h2>롱·숏과 레버리지</h2><p class="muted">오를지 내릴지, 몇 배로 걸지 직접 정해요.</p></div>
+      <div class="panel"><h2>수익률 랭킹</h2><p class="muted">전적을 등록하고 순위를 겨뤄요.</p></div>
+    </div>
+    <p class="muted" style="font-size:13px;padding-bottom:32px">시연용 게임입니다. 실제 금융 상품을 거래하지 않습니다.</p>
+  </div>
+</body>
 </html>

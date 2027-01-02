@@ -1,68 +1,51 @@
 <!DOCTYPE html>
+<!-- 담당: A | 메인 화면: 랭킹, 게임 시작 버튼 -->
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>메인 - 레버리지 서바이벌</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/main.css">
 </head>
 <body>
   <header>
     <div class="wrap">
       <a class="logo" href="main.html"><span>LS</span>레버리지 서바이벌</a>
-      <div class="badge">시연 모드</div>
+      <a class="button" href="index.html">로그아웃</a>
     </div>
   </header>
 
   <div class="wrap">
-    <h1><span id="nickname">플레이어</span>님, 어서 오세요</h1>
-    <div>토큰을 사용해 새 게임을 시작하거나 지난 전적을 확인하세요.</div>
+    <div class="welcome">
+      <h1><span class="nickname">플레이어01</span>님, 어서 오세요</h1>
+      <p class="muted">토큰을 사용해 새 게임을 시작하거나 지난 전적을 확인하세요.</p>
+    </div>
 
     <div class="info">
-      <div class="card">닉네임<b id="name">-</b></div>
-      <div class="card">보유 토큰<b id="tokens">-</b></div>
+      <div class="panel"><span class="muted">닉네임</span><b class="nickname">플레이어01</b></div>
+      <div class="panel"><span class="muted">보유 토큰</span><b class="tokens accent">3</b></div>
     </div>
 
     <div class="cards">
-      <div class="card">
+      <div class="panel">
         <h2>게임 시작</h2>
-        <p>토큰 1개를 사용하면 5분 라운드를 시작할 수 있어요.</p>
-        <button id="start" class="primary">게임 시작</button>
+        <p class="muted">토큰 1개를 사용하면 5분 라운드를 시작할 수 있어요.</p>
+        <a class="button primary" href="game.html">게임 시작</a>
       </div>
-      <div class="card">
+      <div class="panel">
         <h2>랭킹</h2>
-        <p>전체 순위와 내 최고 기록을 확인하세요.</p>
-        <a class="link" href="ranking.html">랭킹 확인</a>
+        <p class="muted">전체 순위와 내 최고 기록을 확인하세요.</p>
+        <a class="button" href="ranking.html">랭킹 확인</a>
       </div>
-      <div class="card">
+      <div class="panel">
         <h2>상점</h2>
-        <p>게임 토큰과 꾸미기 상품을 둘러보세요.</p>
-        <a class="link" href="shop.html">상점 가기</a>
+        <p class="muted">게임 토큰과 꾸미기 상품을 둘러보세요.</p>
+        <a class="button" href="shop.html">상점 가기</a>
       </div>
     </div>
-    <div class="message" id="message" role="status"></div>
-
-    <dialog id="confirm">
-      <h2>게임을 시작할까요?</h2>
-      <p>토큰 1개를 사용해요. 보유 토큰: <b id="confirm-tokens"></b>개</p>
-      <div class="actions">
-        <button id="go" class="primary">시작</button>
-        <button class="plain" data-close>취소</button>
-      </div>
-    </dialog>
-
-    <dialog id="no-token">
-      <h2>게임 토큰이 부족해요</h2>
-      <p>새 게임을 시작하려면 토큰 1개가 필요해요.</p>
-      <div class="actions">
-        <a class="link" href="shop.html">상점 가기</a>
-        <button class="plain" data-close>닫기</button>
-      </div>
-    </dialog>
   </div>
-
-  <script src="js/common.js"></script>
+  <script src="js/api.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

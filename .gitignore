@@ -54,3 +54,10 @@ DerivedDataCache/
 
 # Godot
 .godot/
+
+# DB 파일 (각자 컴퓨터에서 따로 만듦)
+*.db
+*.db-*
+
+# Windows에서 복사할 때 생기는 파일
+*:Zone.Identifier
