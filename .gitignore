@@ -61,3 +61,5 @@ DerivedDataCache/
 
 # Windows에서 복사할 때 생기는 파일
 *:Zone.Identifier
+
+backend/data/
