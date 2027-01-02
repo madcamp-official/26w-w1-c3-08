@@ -1,30 +1,87 @@
 // 담당: A | 회원가입, 로그인, 로그아웃, 현재 사용자
 const express = require("express");
+const bcrypt = require("bcrypt");
+const db = require("../db");
+require("../tables/users");
 const requireLogin = require("../middleware/requireLogin");
 
 const router = express.Router();
-const notReady = (req, res) => res.status(501).json({ error: "아직 구현되지 않았습니다." });
 
-// TODO(A) POST /api/signup : 회원가입
-// - 받는 값: username, nickname, password
-// - 빈 값과 중복된 username, nickname을 검사합니다.
-// - 비밀번호는 bcrypt 해시로만 저장합니다.
-// - SQL에 값을 넣을 때는 ?를 사용합니다.
-router.post("/signup", notReady);
+const insertUser = db.prepare("INSERT INTO users (username, nickname, pw_hash) VALUES (?, ?, ?)");
+// username은 표에서 NOCASE로 정해 두어 대소문자를 구분하지 않고 찾습니다.
+const findLogin = db.prepare("SELECT id, pw_hash FROM users WHERE username = ?");
+const findUser = db.prepare("SELECT id, username, nickname, coins FROM users WHERE id = ?");
 
-// TODO(A) POST /api/login : 로그인
-// - 받는 값: username, password
-// - bcrypt.compare로 비밀번호를 확인합니다.
-// - 성공하면 req.session.regenerate로 세션을 새로 발급한 뒤 req.session.userId에 회원 id를 저장합니다.
-// - SQL에 값을 넣을 때는 ?를 사용합니다.
-router.post("/login", notReady);
+// 잘못된 값이 있으면 안내 문구를, 없으면 null을 돌려줍니다.
+function checkSignup({ username, nickname, password }) {
+  if (!username || !nickname || !password) return "아이디, 닉네임, 비밀번호를 모두 입력해 주세요.";
+  if (username.length > 20 || /\s/.test(username)) return "아이디는 공백 없이 20자 이하로 입력해 주세요.";
+  if (nickname.length > 12) return "닉네임은 12자 이하로 입력해 주세요.";
+  if (password.length < 8) return "비밀번호는 8자 이상 입력해 주세요.";
+  // bcrypt는 72바이트 뒤를 무시하므로 더 긴 비밀번호는 받지 않습니다.
+  if (Buffer.byteLength(password) > 72) return "비밀번호가 너무 길어요. 영문 기준 72자 이하로 입력해 주세요.";
+  return null;
+}
 
-// TODO(A) POST /api/logout : 로그아웃
-// - req.session.destroy로 세션을 없앱니다.
-router.post("/logout", requireLogin, notReady);
+const text = (value) => (typeof value === "string" ? value : "");
 
-// TODO(A) GET /api/me : 현재 사용자
-// - req.userId로 찾아 id, username, nickname만 보냅니다. password_hash는 보내지 않습니다.
-router.get("/me", requireLogin, notReady);
+// POST /api/signup : 회원가입
+router.post("/signup", async (req, res) => {
+  const username = text(req.body?.username).trim();
+  const nickname = text(req.body?.nickname).trim();
+  const password = text(req.body?.password);
+
+  const problem = checkSignup({ username, nickname, password });
+  if (problem) return res.status(400).json({ error: problem });
+
+  const pwHash = await bcrypt.hash(password, 10);
+  try {
+    const { lastInsertRowid } = insertUser.run(username, nickname, pwHash);
+    res.status(201).json(findUser.get(lastInsertRowid));
+  } catch (error) {
+    // 중복은 DB의 UNIQUE로 확인해, 동시에 가입해도 한 명만 성공합니다.
+    if (error.code !== "SQLITE_CONSTRAINT_UNIQUE") throw error;
+    const sameUsername = error.message.includes("users.username");
+    res.status(409).json({ error: sameUsername ? "이미 사용 중인 아이디예요." : "이미 사용 중인 닉네임이에요." });
+  }
+});
+
+// POST /api/login : 로그인
+router.post("/login", async (req, res, next) => {
+  const username = text(req.body?.username).trim();
+  const password = text(req.body?.password);
+  if (!username || !password) {
+    return res.status(400).json({ error: "아이디와 비밀번호를 입력해 주세요." });
+  }
+
+  const user = findLogin.get(username);
+  if (!user || !(await bcrypt.compare(password, user.pw_hash))) {
+    return res.status(401).json({ error: "아이디 또는 비밀번호가 맞지 않아요." });
+  }
+
+  // 로그인 전의 세션 번호를 그대로 쓰지 않도록 새로 발급합니다.
+  req.session.regenerate((error) => {
+    if (error) return next(error);
+    req.session.userId = user.id;
+    res.json(findUser.get(user.id));
+  });
+});
+
+// POST /api/logout : 로그아웃
+router.post("/logout", requireLogin, (req, res, next) => {
+  req.session.destroy((error) => {
+    if (error) return next(error);
+    res.clearCookie("connect.sid");
+    res.sendStatus(204);
+  });
+});
+
+// GET /api/me : 현재 사용자
+router.get("/me", requireLogin, (req, res) => {
+  const user = findUser.get(req.userId);
+  // 로그인 정보는 있지만 회원이 없는 경우 (DB를 새로 만들었거나 DEV_USER_ID가 잘못됨)
+  if (!user) return res.status(401).json({ error: "로그인이 필요합니다." });
+  res.json(user);
+});
 
 module.exports = router;

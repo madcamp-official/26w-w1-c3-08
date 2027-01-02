@@ -20,7 +20,7 @@ const users = [
 ];
 
 const findUser = db.prepare("SELECT id FROM users WHERE username = ?");
-const insertUser = db.prepare("INSERT INTO users (id, username, nickname, password_hash) VALUES (?, ?, ?, ?)");
+const insertUser = db.prepare("INSERT INTO users (id, username, nickname, pw_hash) VALUES (?, ?, ?, ?)");
 const passwordHash = bcrypt.hashSync("test1234", 10);
 
 const seed = db.transaction(() => {
