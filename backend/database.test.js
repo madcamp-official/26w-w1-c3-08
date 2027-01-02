@@ -95,8 +95,10 @@ test("PostgreSQL ranked games, settlement, login and ownership", async t => {
     assert.equal(game.cursor, start + 300);
     assert.equal(game.ended.reason, "TIME_EXPIRED");
   });
-  assert.equal((await db.query("SELECT * FROM game_records")).rowCount, 3);
-  assert.deepEqual(await api("/ranking"), [{ rank: 1, nickname: "player1", profitRate: 0 }]);
+  // 세 판 모두 목표 수익률에 못 미쳐 기록과 랭킹에 남지 않습니다.
+  assert.deepEqual((await db.query("SELECT status FROM game_runs")).rows.map(run => run.status), ["dead", "dead", "dead"]);
+  assert.equal((await db.query("SELECT * FROM game_records")).rowCount, 0);
+  assert.deepEqual(await api("/ranking"), []);
   assert.equal((await api("/games")).items.length, 3);
   const previous = cookie;
   await post("/logout");

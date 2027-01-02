@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>랭킹 - 레버리지 서바이벌</title>
+  <script src="js/theme.js"></script>
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/theme-poster.css">
   <style>
     * { box-sizing: border-box; min-width: 0; }
     body { margin: 0; background: #080f1c; color: #f1f5fb; font: 15px/1.6 system-ui, "Malgun Gothic", sans-serif; word-break: keep-all; }
@@ -44,33 +47,36 @@
   <div class="wrap">
     <div class="welcome">
       <h1>랭킹</h1>
-      <p class="muted">수익률 기준 전체 순위와 나의 최고 전적을 확인하세요.</p>
+      <p class="muted">높은 라운드, 높은 수익률 순서입니다. 기록하기를 선택한 게임만 표시됩니다.</p>
     </div>
     <div class="panel best"><span class="muted">내 최고 전적</span><b>아직 없음</b></div>
     <div class="panel list">
       <table>
-        <thead><tr><th>순위</th><th>닉네임</th><th>수익률</th></tr></thead>
+        <thead><tr><th>순위</th><th>닉네임</th><th>라운드</th><th>수익률</th></tr></thead>
         <tbody id="list"></tbody>
       </table>
     </div>
   </div>
 
   <script src="js/api.js"></script>
+  <script src="js/nickname.js"></script>
   <script>
     const percent = n => (n > 0 ? "+" : "") + n.toFixed(2) + "%";
     const best = document.querySelector(".best b");
     api("/api/me").then(user => {
-      if (user.bestRate != null) best.textContent = percent(user.bestRate);
+      applyTheme(user.theme);
+      if (user.bestRound != null) best.textContent = `라운드 ${user.bestRound} · ${percent(user.bestRate)}`;
     }).catch(() => { best.textContent = "로그인 후 확인"; });
     const list = document.getElementById("list");
     api("/api/ranking").then(records => {
       if (!records.length) list.insertRow().insertCell().textContent = "기록 없음";
       for (const record of records) {
         const row = list.insertRow();
-        for (const value of [record.rank, record.nickname, percent(record.profitRate)]) {
+        for (const value of [record.rank, record.nickname, record.clearedRound, percent(record.profitRate)]) {
           row.insertCell().textContent = value;
         }
-        row.cells[2].className = record.profitRate > 0 ? "up" : "down";
+        showNickname(row.cells[1], record.nickname, record.nicknameColor);
+        row.cells[3].className = record.profitRate > 0 ? "up" : "down";
       }
     }).catch(error => { list.insertRow().insertCell().textContent = error.message; });
   </script>

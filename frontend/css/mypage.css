@@ -1,0 +1,15 @@
+/* 담당: A | 마이페이지. 헤더와 기본 배치는 css/main.css를 함께 사용합니다. */
+
+.info { grid-template-columns: repeat(3, 1fr); }
+.items-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; margin-top: 28px; }
+.preview { font-size: 22px; font-weight: 700; overflow-wrap: anywhere; }
+.empty { margin: 28px 0 32px; }
+.error:not(:empty) { margin-top: 12px; }
+.empty a { color: #22e0bd; }
+.error { color: #f6707b; }
+[hidden] { display: none !important; }
+@media (max-width: 720px) {
+  .info { grid-template-columns: minmax(0, 1fr); }
+}
+.photo { width: 100%; height: 150px; object-fit: cover; object-position: center 35%; border-radius: 6px; }
+.photo:is([src*="garden"], [src*="galaxy"]) { object-position: 85% 35%; }

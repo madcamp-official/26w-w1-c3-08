@@ -1,0 +1,195 @@
+/* 담당: A | 그림 한 장을 화면 가득 쓰는 테마: basic(기본 화면), garden(에스파 윈터), galaxy(에스파 카리나)
+   넓은 메인 화면은 그림에 그려진 버튼과 상자 위에 실제 버튼과 글자를 올립니다.
+   그림은 1672×941이고, 아래 --l --t --w --h는 그 그림에서 잰 위치입니다. */
+
+:root[data-theme="basic"] {
+  --bg: #020b0a; --card: rgb(8 26 23 / 0.88); --text: #f3f8f6; --text-muted: #b4c4be;
+  --border: #55706a; --button: #0b211c; --accent: #25e28c; --accent-text: #02170d; --gold: #ffc95c;
+  --photo: url("../images/themes/basic.jpg"); --page-bg: url("../images/themes/basic-bg.jpg"); --play: url("../images/themes/basic-play.jpg");
+}
+:root[data-theme="garden"] {
+  --bg: #1d0710; --card: rgb(38 9 18 / 0.86); --text: #fff6ef; --text-muted: #e6c3b4;
+  --border: #d9793a; --button: #3d1220; --accent: #ffb547; --accent-text: #2b0f00;
+  --photo: url("../images/themes/garden.jpg"); --page-bg: url("../images/themes/garden-bg.jpg"); --play: url("../images/themes/garden-play.jpg");
+}
+:root[data-theme="galaxy"] {
+  --bg: #0d0730; --card: rgb(20 9 58 / 0.86); --text: #f8f4ff; --text-muted: #cbbdf0;
+  --border: #9a4fe0; --button: #2a1466; --accent: #5ce8f0; --accent-text: #06232b;
+  --photo: url("../images/themes/galaxy.jpg"); --page-bg: url("../images/themes/galaxy-bg.jpg"); --play: url("../images/themes/galaxy-play.jpg");
+}
+
+/* 모든 페이지: 색과 배경 */
+:is([data-theme="basic"], [data-theme="garden"], [data-theme="galaxy"]) {
+  & body { background: var(--bg); color: var(--text); }
+  & body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--page-bg) center / cover; }
+  & header { background: var(--card); border-color: var(--border); }
+  & .logo span { background: var(--accent); color: var(--accent-text); }
+  & :is(.muted, th) { color: var(--text-muted); }
+  & .accent { color: var(--accent); }
+  & .panel { background: var(--card); border-color: var(--border); box-shadow: 0 0 14px rgb(from var(--border) r g b / 0.25); }
+  & :is(th, td) { border-color: rgb(from var(--border) r g b / 0.5); }
+  & :is(button, .button) { background: var(--button); border-color: var(--border); }
+  & .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  & :is(button, .button):hover { border-color: var(--accent); }
+  & :focus-visible { outline-color: var(--accent); }
+}
+
+/* 좁은 화면의 메인: 인물이 있는 오른쪽 부분을 위에 두고 나머지를 아래로 쌓습니다. */
+:is([data-theme="basic"], [data-theme="garden"], [data-theme="galaxy"]) .page::before {
+  content: ""; display: block; aspect-ratio: 850 / 875; max-width: 480px; margin: 20px auto 0;
+  border-radius: 12px; background: var(--photo) right bottom / auto 107.6%; /* 그림 위쪽의 메뉴는 잘라 냅니다. */
+}
+
+@media (min-width: 900px) and (min-aspect-ratio: 4 / 3) {
+  :is([data-theme="basic"], [data-theme="garden"], [data-theme="galaxy"]) {
+    /* --u는 그림의 1px이 화면에서 차지하는 크기입니다. 그림이 잘리지 않는 최대 크기로 맞춥니다. */
+    & body:has(.page) { --u: min(100vw / 1672, 100vh / 941); height: 100vh; overflow: hidden; }
+    & body:has(.page)::before { inset: -40px; background-image: var(--photo); filter: blur(24px) brightness(0.8); }
+    & body:has(.page) :is(header, .page) {
+      position: absolute; left: calc((100vw - 1672 * var(--u)) / 2); top: calc((100vh - 941 * var(--u)) / 2);
+      width: calc(1672 * var(--u)); max-width: none; margin: 0; padding: 0; background: none; border: 0;
+    }
+    & body:has(.page) header { height: calc(62 * var(--u)); z-index: 1; }
+    & body:has(.page) header :is(.wrap, .buttons) { display: contents; }
+    & .page { height: calc(941 * var(--u)); }
+    & .page::before {
+      position: absolute; inset: 0; max-width: none; margin: 0; aspect-ratio: auto; border-radius: 0;
+      background: var(--photo) center / 100% 100%;
+      mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent);
+    }
+    & .page :is(.info, .cards, .panel:not(.run), .welcome) { display: contents; }
+
+    /* 위치를 가진 요소 */
+    & body:has(.page) :is(.logo, header .button),
+    & .page :is(h1, .info b, .run, #play, .cards a, #start-note, #free-token, #message, #token-message) {
+      position: absolute; left: calc(var(--l) * var(--u)); top: calc(var(--t) * var(--u));
+      width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); margin: 0; padding: 0;
+    }
+    /* 그림에 이미 그려진 글자는 화면 낭독기만 읽습니다. */
+    & .page :is(.welcome p, .info .muted, .cards h2, .cards .panel:not(:first-child) p) {
+      position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+    }
+    & body:has(.page) :is(.logo, header .button), & .page :is(.cards a, #play) {
+      background: none; border: 0; border-radius: calc(12 * var(--u)); color: transparent; overflow: hidden; white-space: nowrap;
+    }
+    & body:has(.page) .logo span { opacity: 0; }
+    & body:has(.page) header .button:hover, & .page .cards a:hover, & .page #play:enabled:hover { background-color: rgb(255 255 255 / 0.14); }
+    & .page #play:disabled { opacity: 1; }
+    & .page #play[data-state="start"]:disabled { background: rgb(0 0 0 / 0.5); }
+    /* "게임 시작"이 아닌 상태에서는 글자를 지운 버튼 그림을 덮고 실제 글자를 씁니다. */
+    & .page #play:not([data-state="start"]) {
+      background: var(--play) center / 100% 100%; color: #fff; font-size: calc(46 * var(--u)); font-weight: 800; font-style: italic;
+      clip-path: var(--play-shape); border-radius: 0;
+    }
+    & .page #play[data-state="waiting"] { filter: brightness(0.6); }
+    & .page #play:enabled:not([data-state="start"]):hover { filter: brightness(1.15); }
+
+    & .page h1 { font-size: calc(28 * var(--u)); font-weight: 500; line-height: calc(var(--h) * var(--u)); white-space: nowrap; }
+    & .page .info b {
+      color: var(--text); font-size: calc(20 * var(--u)); line-height: calc(var(--h) * var(--u));
+      text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    & .page .info b.nick-red { color: #ff7b86; }
+    & .page .info b.nick-blue { color: #74b0ff; }
+    & .page .run {
+      display: flex; align-items: center; justify-content: center; gap: calc(6 * var(--u));
+      background: none; border: 0; box-shadow: none; text-align: center; line-height: 1.25;
+    }
+    & .page .run[hidden] { display: none; }
+    & .page .run h2 { font-size: calc(30 * var(--u)); }
+    & .page .run p { font-size: calc(18 * var(--u)); }
+    & .page .run:has(#choices:not([hidden])) { gap: calc(3 * var(--u)); }
+    & .page .run:has(#choices:not([hidden])) h2 { font-size: calc(22 * var(--u)); }
+    & .page .run:has(#choices:not([hidden])) p { font-size: calc(14 * var(--u)); }
+    & .page .run button { min-height: 0; height: calc(34 * var(--u)); padding: 0 calc(16 * var(--u)); font-size: calc(16 * var(--u)); }
+    /* 진행 중인 게임이 없으면 라운드 상자에 게임 방법을 보여 줍니다. */
+    & .page #start-note { display: none; color: var(--text); font-size: calc(16 * var(--u)); line-height: 1.45; text-align: center; padding: calc(10 * var(--u)) calc(24 * var(--u)); }
+    & .page:has(.run[hidden]) #start-note { display: grid; place-items: center; }
+    & .page #free-token { font-size: calc(16 * var(--u)); }
+    & .page #free-token[hidden] { display: none; }
+    & .page :is(#message, #token-message) { font-size: calc(17 * var(--u)); text-align: center; text-shadow: 0 1px 4px #000; }
+  }
+
+  [data-theme="garden"] {
+    & .logo { --l: 40; --t: 6; --w: 310; --h: 44; }
+    & header .button { --l: 1385; --t: 8; --w: 116; --h: 40; }
+    & header #logout { --l: 1540; --t: 8; --w: 100; --h: 40; }
+    & .page h1 { --l: 132; --t: 306; --w: 380; --h: 42; }
+    & .page .info b { --l: 125; --t: 446; --w: 170; --h: 32; }
+    & .page .info #best { --l: 328; } & .page .info #tokens { --l: 531; }
+    & .page :is(.run, #start-note) { --l: 120; --t: 506; --w: 586; --h: 110; }
+    & #play { --l: 98; --t: 632; --w: 630; --h: 104; --play-shape: polygon(7% 3%, 94% 3%, 100% 47%, 94% 97%, 6% 97%, 0 58%); }
+    & .page .cards a { --l: 102; --t: 788; --w: 298; --h: 69; }
+    & .page .cards .panel:nth-child(3) a { --l: 423; --w: 293; }
+    & #free-token { --l: 530; --t: 308; --w: 178; --h: 38; }
+    & :is(#message, #token-message) { --l: 102; --t: 866; --w: 614; --h: 28; }
+  }
+  [data-theme="galaxy"] {
+    & .logo { --l: 40; --t: 8; --w: 310; --h: 46; }
+    & header .button { --l: 1345; --t: 10; --w: 140; --h: 42; }
+    & header #logout { --l: 1528; --t: 10; --w: 124; --h: 42; }
+    & .page h1 { --l: 148; --t: 257; --w: 400; --h: 42; font-style: italic; }
+    & .page .info b { --l: 104; --t: 373; --w: 196; --h: 36; font-style: italic; }
+    & .page .info #best { --l: 350; } & .page .info #tokens { --l: 592; }
+    & .page :is(.run, #start-note) { --l: 88; --t: 444; --w: 690; --h: 116; }
+    & #play { --l: 82; --t: 576; --w: 680; --h: 146; --play-shape: polygon(12% 5%, 93% 5%, 100% 25%, 91% 97%, 6% 97%, 0 78%); }
+    & #play:not([data-state="start"]) { padding-bottom: calc(22 * var(--u)) !important; padding-left: calc(100 * var(--u)) !important; }
+    & .page .cards a { --l: 82; --t: 736; --w: 314; --h: 82; }
+    & .page .cards .panel:nth-child(3) a { --l: 422; --w: 318; }
+    & #free-token { --l: 600; --t: 260; --w: 180; --h: 38; }
+    & :is(#message, #token-message) { --l: 82; --t: 824; --w: 660; --h: 28; }
+  }
+}
+
+/* 기본 화면에만 있는 모양 */
+[data-theme="basic"] {
+  & .panel { background: linear-gradient(135deg, transparent 82%, rgb(10 120 78 / 0.45)) var(--card); box-shadow: none; }
+  & .primary { background: linear-gradient(160deg, #0c8a57, #06583a); border-color: var(--accent); color: #fff; }
+  & :is(.up, .best b, .notice:not(.error) a, .empty a, .switch a) { color: var(--accent); }
+  & #tokens { color: var(--gold); }
+  & h1 .nickname:not(.nick-red, .nick-blue) { color: var(--accent); }
+  & input { background: #06140f; border-color: var(--border); color: var(--text); }
+  & .welcome h1 { border-left: 5px solid var(--accent); padding-left: 16px; }
+  & :is(.section, .items-head h2) { border-left: 4px solid var(--accent); padding-left: 12px; line-height: 1.4; }
+  /* 상점의 보유 토큰, 랭킹의 내 최고 전적: 왼쪽에 아이콘 */
+  & :is(.wallet, .best) {
+    padding-left: 104px; border-color: var(--accent);
+    background: var(--icon) 32px center / 42px no-repeat, linear-gradient(135deg, rgb(10 110 72 / 0.5), rgb(4 40 29 / 0.8) 45%, rgb(10 120 78 / 0.6)) #04140f;
+  }
+  & .wallet { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffc95c' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5'/%3E%3C/svg%3E"); }
+  & .best { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffc95c' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M7 4h10v6a5 5 0 0 1-10 0zM7 6H3v1a4 4 0 0 0 4 4M17 6h4v1a4 4 0 0 1-4 4M12 15v4M8 20h8'/%3E%3C/svg%3E"); }
+  /* 좁은 메인 화면에는 그림의 차트 부분만 보여 줍니다. */
+  & .page::before { aspect-ratio: 903 / 819; background-size: 185.2% auto; background-position: 97.8% 75.4%; }
+}
+@media (min-width: 720px) {
+  [data-theme="basic"] body:not(:has(.page)) {
+    & header .wrap { max-width: none; padding-inline: 3.4%; }
+    & .logo { width: 332px; height: 36px; background: url("../images/themes/basic-logo.png") left / contain no-repeat; mix-blend-mode: lighten; color: transparent; white-space: nowrap; overflow: hidden; }
+    & .logo span { opacity: 0; }
+  }
+}
+@media (min-width: 900px) and (min-aspect-ratio: 4 / 3) {
+  [data-theme="basic"] {
+    & .page::before { aspect-ratio: auto; background-size: 100% 100%; background-position: center; }
+    & .logo { --l: 50; --t: 8; --w: 406; --h: 44; }
+    & header .button { --l: 1355; --t: 10; --w: 145; --h: 41; }
+    & header #logout { --l: 1524; --t: 10; --w: 127; --h: 41; }
+    & .page h1 { --l: 82; --t: 326; --w: 450; --h: 42; border: 0; padding: 0; }
+    & .page .info b { --l: 85; --t: 450; --w: 180; --h: 36; text-align: left; }
+    & .page .info #best { --l: 312; --w: 180; }
+    & .page .info #tokens { --l: 546; --w: 166; color: var(--gold); font-size: calc(28 * var(--u)); }
+    & .page :is(.run, #start-note) { --l: 60; --t: 541; --w: 655; --h: 89; }
+    & .page:has(.run[hidden]) #start-note { display: block; padding-block: calc(13 * var(--u)) 0; font-size: calc(15 * var(--u)); line-height: 1.4; }
+    & #play { --l: 50; --t: 660; --w: 675; --h: 127; --play-shape: inset(0 round calc(10 * var(--u))); }
+    & .page #play:not([data-state="start"]) { font-style: normal; padding-bottom: calc(34 * var(--u)); }
+    & .page .cards a { --l: 52; --t: 809; --w: 329; --h: 74; }
+    & .page .cards .panel:nth-child(3) a { --l: 399; --w: 324; }
+    & #free-token { --l: 545; --t: 328; --w: 178; --h: 40; }
+    & :is(#message, #token-message) { --l: 52; --t: 888; --w: 671; --h: 28; }
+    /* 상자가 낮아서 성공 후 선택 버튼을 오른쪽에 둡니다. */
+    & .page .run:has(#choices:not([hidden])) {
+      display: grid; grid-template-columns: 1fr auto; align-content: center; gap: 0 calc(16 * var(--u)); padding-inline: calc(20 * var(--u)); text-align: left;
+      & #choices { grid-area: 1 / 2 / 4 / 3; display: grid; align-content: center; gap: calc(6 * var(--u)); }
+    }
+  }
+}

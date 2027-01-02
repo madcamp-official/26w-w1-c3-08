@@ -103,7 +103,7 @@ function repository(client) {
 }
 
 function transaction(work, readOnly = false) {
-  return inTransaction(client => work(repository(client)), readOnly);
+  return inTransaction(client => work(repository(client), client), readOnly);
 }
 
 async function initialize() {

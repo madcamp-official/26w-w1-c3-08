@@ -31,6 +31,9 @@ app.use("/api", session({
 }), api);
 api.use(require("./routes/auth"));
 api.use(require("./routes/ranking"));
+api.use(require("./routes/shop"));
+api.use(require("./routes/me"));
+api.use("/games", require("./routes/rounds")); // POST /games를 먼저 처리
 api.use("/games", require("./routes/game"));
 app.use(express.static(path.join(__dirname, "../frontend")));
 

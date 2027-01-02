@@ -1,0 +1,26 @@
+/* 담당: A | basic(기본), garden, galaxy 테마의 게임 화면 색. game.css의 변수 값만 바꿉니다.
+   수익·손실, 매수·매도, 캔들 색은 테마와 상관없이 그대로입니다. */
+:root[data-theme="basic"] {
+  --background: #020b0a; --panel: rgb(7 22 20 / 0.92); --border: #3f5a53; --text: #f3f8f6; --muted: #b4c4be; --teal: #25e28c;
+  --control: #10231f; --control-on: #06452c; --input: #071512; --dialog: #081b17; --page-bg: url("../images/themes/basic-bg.jpg");
+}
+:root[data-theme="garden"] {
+  --background: #1d0710; --panel: rgb(34 8 16 / 0.9); --border: #a85a2c; --text: #fff6ef; --muted: #e0bfb0; --teal: #ffb547;
+  --control: #3a1120; --control-on: #5a2b0c; --input: #220811; --dialog: #2a0b15; --page-bg: url("../images/themes/garden-bg.jpg");
+}
+:root[data-theme="galaxy"] {
+  --background: #0d0730; --panel: rgb(20 10 52 / 0.9); --border: #7a3fc0; --text: #f8f4ff; --muted: #c6b8ec; --teal: #3fe6e0;
+  --control: #24124f; --control-on: #0d3c52; --input: #150a38; --dialog: #1b0e47; --page-bg: url("../images/themes/galaxy-bg.jpg");
+}
+:root:is([data-theme="basic"], [data-theme="garden"], [data-theme="galaxy"]) {
+  & body { background: var(--background) var(--page-bg) center / cover fixed; }
+  & .header { background: rgb(0 0 0 / 0.35); }
+  & #last { color: var(--green); }
+  & .panel { box-shadow: 0 0 12px rgb(from var(--border) r g b / 0.3); }
+  & button:not(.long, .short, .primary, .quiet, .danger-quiet, .table-tabs button) { background: var(--control); }
+  & .segments button[aria-pressed="true"] { background: var(--control-on); border-color: var(--teal); }
+  & .badge { background: var(--control-on); border-color: var(--teal); }
+  & input[type="number"], & .dialog-content select { background: var(--input); }
+  & dialog { background: var(--dialog); border-color: var(--border); }
+  & :is(th, td) { border-color: var(--border); }
+}

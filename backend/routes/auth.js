@@ -2,6 +2,7 @@ const router = require("express").Router();
 const bcrypt = require("bcrypt");
 const db = require("../store");
 const requireLogin = require("../middleware/requireLogin");
+const { signupTokens } = require("../config/gameRules");
 
 router.post("/signup", async (req, res) => {
   const { username, nickname, password } = req.body ?? {};
@@ -11,8 +12,8 @@ router.post("/signup", async (req, res) => {
     return res.status(400).json({ error: "아이디 1~40자, 닉네임 1~12자, 비밀번호 8자 이상(최대 72바이트)을 입력하세요." });
   }
   const hash = await bcrypt.hash(password, 12);
-  const result = await db.query(`INSERT INTO users(username,nickname,password_hash)
-    VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id`, [username.trim(), nickname.trim(), hash]);
+  const result = await db.query(`INSERT INTO users(username,nickname,password_hash,token_balance)
+    VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id`, [username.trim(), nickname.trim(), hash, signupTokens]);
   if (!result.rowCount) return res.status(409).json({ error: "이미 사용 중인 아이디 또는 닉네임입니다." });
   res.status(201).json(result.rows[0]);
 });
@@ -35,9 +36,14 @@ router.post("/logout", requireLogin, (req, res, next) => {
 });
 
 router.get("/me", requireLogin, async (req, res) => {
-  const { rows: [user] } = await db.query(`SELECT id, username, nickname,
-    (SELECT max(profit_rate)::float8 FROM game_records WHERE user_id=users.id) AS "bestRate"
-    FROM users WHERE id=$1`, [req.userId]);
+  const { rows: [user] } = await db.query(`SELECT id, username, nickname, token_balance AS "tokenBalance",
+    (SELECT value FROM items WHERE items.id=nickname_item_id) AS "nicknameColor",
+    (SELECT value FROM items WHERE items.id=theme_item_id) AS theme,
+    best.profit_rate::float8 AS "bestRate", best.cleared_round AS "bestRound"
+    FROM users LEFT JOIN LATERAL (SELECT profit_rate, cleared_round FROM game_records
+      WHERE user_id=users.id AND cleared_round IS NOT NULL
+      ORDER BY cleared_round DESC, profit_rate DESC LIMIT 1) best ON true
+    WHERE id=$1`, [req.userId]);
   if (!user) return res.status(401).json({ error: "로그인이 필요합니다." });
   res.json(user);
 });
