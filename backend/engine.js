@@ -1,6 +1,5 @@
 const { randomUUID, randomInt } = require("node:crypto");
-const { market, round, utc, minute } = require("./market");
-const { sessions, orders, trades } = require("./store");
+const { series, attachMarket, windowSize, round, utc, minute } = require("./market");
 
 const feeRate = 0.0004;
 const maintenanceRate = 0.005;
@@ -8,7 +7,7 @@ const step = 0.001;
 const minimumNotional = 5;
 const epsilon = 1e-8;
 const decimal = value => String(round(value));
-const candle = session => market[session.symbol][session.cursor];
+const candle = session => series(session)[session.cursor];
 const simTime = session => utc(candle(session).time + minute - 1);
 const wallet = session => round(session.seed + session.realized - session.fees - session.liquidationLoss);
 const pnl = (position, price) => position.quantity * (price - position.entry);
@@ -22,20 +21,22 @@ class ApiError extends Error {
   }
 }
 
-function create(guestId, symbol, seed) {
+async function create(store, guestId, symbol, seed) {
   const session = {
     id: randomUUID(), guestId, symbol, seed, status: "RUNNING",
-    version: 1, cursor: randomInt(600, market[symbol].length - 420),
+    marketStart: await store.market.latest(symbol),
+    version: 1, cursor: randomInt(600, windowSize - 420),
     speed: 1, leverage: 10, realized: 0, fees: 0, liquidationLoss: 0,
     position: null, ended: null,
   };
-  sessions.add(session);
+  await attachMarket(store, session);
+  await store.sessions.add(session);
   return session;
 }
 
-function state(session) {
+async function state(store, session) {
   const current = candle(session);
-  const openOrders = orders.open(session.id);
+  const openOrders = await store.orders.open(session.id);
   const reserved = openOrders.reduce((sum, order) => sum + Number(order.reservedAmount), 0);
   const position = session.position;
   const unrealized = position ? pnl(position, current.mark) : 0;
@@ -43,6 +44,7 @@ function state(session) {
   const isolatedEquity = (position?.margin ?? 0) + unrealized;
   return {
     sessionId: session.id, symbol: session.symbol, status: session.status, version: session.version,
+    marketSource: session.marketStart == null ? "SAMPLE" : "BINANCE",
     initialSeed: decimal(session.seed), marginMode: "ISOLATED", leverage: session.leverage,
     speed: session.speed, simulatedTime: simTime(session),
     market: { lastPrice: decimal(current.close), markPrice: decimal(current.mark), latestCandleOpenTime: utc(current.time) },
@@ -115,18 +117,18 @@ function immediate(order, price) {
   return order.type === "MARKET" || (order.side === "BUY" ? price <= Number(order.limitPrice) : price >= Number(order.limitPrice));
 }
 
-function reservedByOthers(session, exceptId) {
-  return orders.open(session.id).reduce((total, order) => order.id === exceptId ? total : total + Number(order.reservedAmount), 0);
+async function reservedByOthers(store, session, exceptId) {
+  return (await store.orders.open(session.id)).reduce((total, order) => order.id === exceptId ? total : total + Number(order.reservedAmount), 0);
 }
 
-function quote(session, input) {
+async function quote(store, session, input) {
   const order = parseOrder(input);
   const last = candle(session).close;
   const instant = immediate(order, last);
   const price = instant ? last : Number(order.limitPrice);
   const plan = fillPlan(session, order, price);
   const reserve = instant ? 0 : (order.reduceOnly ? 0 : Number(order.quantity) * price / session.leverage) + plan.fee;
-  const available = wallet(session) - (session.position?.margin ?? 0) - reservedByOthers(session);
+  const available = wallet(session) - (session.position?.margin ?? 0) - await reservedByOthers(store, session);
   const max = Math.max(0, available) / (price * (1 / session.leverage + feeRate));
   return {
     estimatedFillPrice: decimal(price), requiredMargin: decimal(plan.requiredMargin),
@@ -134,20 +136,20 @@ function quote(session, input) {
     maxQty: decimal(Math.floor(max / step) * step),
     estimatedLiquidationPrice: plan.position ? decimal(liquidation(plan.position)) : null,
     valid: (order.reduceOnly || Number(order.quantity) * price >= minimumNotional)
-      && (instant ? canFill(session, order, plan) : reserve <= available + epsilon),
+      && (instant ? await canFill(store, session, order, plan) : reserve <= available + epsilon),
     asOfVersion: session.version,
   };
 }
 
-function canFill(session, order, plan) {
+async function canFill(store, session, order, plan) {
   if (plan.opening === 0) return true;
   return wallet(session) + plan.realized - plan.fee - (plan.position?.margin ?? 0)
-    - reservedByOthers(session, order.id) >= -epsilon;
+    - await reservedByOthers(store, session, order.id) >= -epsilon;
 }
 
-function saveFill(session, order, price, forced = false) {
+async function saveFill(store, session, order, price, forced = false) {
   const plan = fillPlan(session, order, price);
-  if (!forced && !canFill(session, order, plan)) {
+  if (!forced && !await canFill(store, session, order, plan)) {
     throw new ApiError(409, "INSUFFICIENT_BALANCE", "가용 잔고가 부족합니다.");
   }
   session.position = plan.position;
@@ -157,8 +159,8 @@ function saveFill(session, order, price, forced = false) {
     status: "FILLED", reservedAmount: "0", filledQty: order.quantity,
     averageFillPrice: decimal(price), updatedSimTime: simTime(session),
   });
-  orders.save(order);
-  trades.add(order, { price: decimal(price), fee: decimal(plan.fee), realizedPnl: decimal(plan.realized), time: simTime(session) });
+  await store.orders.save(order);
+  await store.trades.add(order, { price: decimal(price), fee: decimal(plan.fee), realizedPnl: decimal(plan.realized), time: simTime(session) });
   return order;
 }
 
@@ -170,37 +172,37 @@ function newOrder(session, order) {
   };
 }
 
-function submit(session, input) {
+async function submit(store, session, input) {
   const order = newOrder(session, parseOrder(input));
-  const preview = quote(session, order);
+  const preview = await quote(store, session, order);
   if (!order.reduceOnly && Number(order.quantity) * Number(preview.estimatedFillPrice) < minimumNotional) {
     throw new ApiError(400, "INVALID_ORDER", "최소 주문 금액은 5 USDT입니다.");
   }
   if (immediate(order, candle(session).close)) {
-    saveFill(session, order, candle(session).close);
-    checkLiquidation(session, candle(session).mark);
+    await saveFill(store, session, order, candle(session).close);
+    await checkLiquidation(store, session, candle(session).mark);
   } else {
     if (!preview.valid) throw new ApiError(409, "INSUFFICIENT_BALANCE", "가용 잔고가 부족합니다.");
     order.reservedAmount = preview.reservedAmount;
-    orders.save(order);
+    await store.orders.save(order);
   }
   return order;
 }
 
-function cancel(session, order, reason) {
+async function cancel(store, session, order, reason) {
   Object.assign(order, { status: "CANCELLED", reservedAmount: "0", updatedSimTime: simTime(session), cancellationReason: reason });
-  orders.save(order);
+  await store.orders.save(order);
   return order;
 }
 
-function end(session, reason) {
-  for (const order of orders.open(session.id)) cancel(session, order, reason);
+async function end(store, session, reason) {
+  for (const order of await store.orders.open(session.id)) await cancel(store, session, order, reason);
   if (session.position && reason === "LIQUIDATED") {
     session.liquidationLoss = round(session.liquidationLoss + session.position.margin);
     session.position = null;
   } else if (session.position) {
     const qty = session.position.quantity;
-    saveFill(session, newOrder(session, {
+    await saveFill(store, session, newOrder(session, {
       side: qty > 0 ? "SELL" : "BUY", type: "MARKET", quantity: decimal(Math.abs(qty)),
       reduceOnly: true, limitPrice: null,
     }), candle(session).close, true);
@@ -209,44 +211,44 @@ function end(session, reason) {
   session.ended = { reason, endedAt: new Date().toISOString(), finalBalance: decimal(wallet(session)) };
 }
 
-function checkLiquidation(session, mark) {
+async function checkLiquidation(store, session, mark) {
   const position = session.position;
   if (position && position.margin + pnl(position, mark) <= Math.abs(position.quantity) * mark * maintenanceRate) {
-    end(session, "LIQUIDATED");
+    await end(store, session, "LIQUIDATED");
     return true;
   }
   return false;
 }
 
-function tick(session) {
-  const data = market[session.symbol];
+async function tick(store, session) {
+  const data = series(session);
   for (let count = 0; count < session.speed && session.status === "RUNNING"; count++) {
     if (session.cursor === data.length - 1) {
-      end(session, "DATA_END");
+      await end(store, session, "DATA_END");
       break;
     }
     session.cursor++;
     const current = candle(session);
-    if (checkLiquidation(session, session.position?.quantity > 0 ? current.markLow : current.markHigh)) break;
-    for (const order of orders.open(session.id)) {
+    if (await checkLiquidation(store, session, session.position?.quantity > 0 ? current.markLow : current.markHigh)) break;
+    for (const order of await store.orders.open(session.id)) {
       const limit = Number(order.limitPrice);
       const touched = order.side === "BUY" ? current.low <= limit : current.high >= limit;
       if (!touched) continue;
       try {
-        saveFill(session, order, limit);
+        await saveFill(store, session, order, limit);
       } catch (error) {
         if (!(error instanceof ApiError)) throw error;
-        cancel(session, order, error.code);
+        await cancel(store, session, order, error.code);
       }
-      if (checkLiquidation(session, current.mark)) break;
+      if (await checkLiquidation(store, session, current.mark)) break;
     }
   }
-  save(session);
+  await save(store, session);
 }
 
-function save(session) {
+async function save(store, session) {
   session.version++;
-  sessions.save(session);
+  await store.sessions.save(session);
 }
 
 module.exports = { ApiError, create, state, parsePositive, quote, submit, cancel, end, tick, save };

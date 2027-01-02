@@ -73,24 +73,18 @@
 
 ## DB 스키마
 
-<!-- ERD 이미지 또는 테이블 정의 -->
-
-### 테이블 목록
-
-| 테이블명 | 설명 |
+| 테이블 | 저장 내용 |
 |---|---|
-|  |  |
-|  |  |
+| `guests` | 브라우저 쿠키와 연결되는 게스트 ID, 닉네임, 생성 및 마지막 복원 시각 |
+| `sessions` | 종목, 시세 구간, 생성·갱신 시각, 계정 잔고 계산에 필요한 값, 포지션, 재생 위치, 종료 결과 |
+| `binance_candles` | 종목과 UTC 시작 시각(ms)별 USDⓈ-M 선물 1분봉 OHLCV와 Mark OHLC |
+| `market_windows` | 재생 가능한 2,400분 구간의 종목, 시작 시각, 수집 시각 |
+| `orders` | 주문 상태와 상세 내역, 지정가 주문의 등록 순서 |
+| `trades` | 체결 가격, 수수료, 실현 손익과 시각 |
+| `commands` | 요청 ID, 요청 내용 비교용 값, 재시도에 반환할 응답 |
 
-### 주요 테이블 스키마
-
-```sql
--- 예시
-CREATE TABLE users (
-  id INT PRIMARY KEY AUTO_INCREMENT,
-  ...
-);
-```
+PostgreSQL은 게스트당 진행 중인 세션을 하나로 제한합니다. 세션 변경, 주문과 체결, 요청 기록은
+한 트랜잭션에서 저장합니다. [스키마 SQL](backend/schema.sql)
 
 ---
 
@@ -112,23 +106,64 @@ CREATE TABLE users (
 
 ### 실행 방법
 
-Node.js 24 이상이 필요합니다. 프로젝트 루트에서 아래 명령을 실행하고
-[localhost:3000](http://localhost:3000)을 엽니다.
+Node.js 24 이상과 PostgreSQL이 필요합니다. PostgreSQL 관리자 계정으로 접속해
+개발용 역할과 데이터베이스를 준비합니다. 아래 명령은 `psql`에서 실행합니다.
+
+```sql
+CREATE ROLE madcamp LOGIN;
+\password madcamp
+CREATE DATABASE madcamp_sim OWNER madcamp;
+```
+
+프로젝트 루트에서 다음 명령으로 접속 설정 파일을 만듭니다.
 
 ```powershell
 Set-Location backend
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 npm.cmd ci
+```
+
+`backend/.env`의 `DATABASE_URL`에 위에서 설정한 비밀번호와 PostgreSQL 주소를 적습니다.
+비밀번호에 URL 예약 문자가 들어가면 퍼센트 인코딩합니다. 배포 시에는 같은 이름의 환경 변수를 설정할 수 있습니다.
+기본 앱 포트 3000이 사용 중이면 같은 파일에서 `PORT`를 변경합니다.
+서버는 시작할 때 스키마를 적용하므로 새 데이터베이스에서 앱 계정에 테이블 생성 권한이 필요합니다.
+
+```powershell
 npm.cmd start
 ```
 
-BTCUSDT 또는 ETHUSDT를 골라 시작하면 샘플 시세가 재생됩니다. 재생 중이나 일시정지 상태에서
-시장가와 지정가 주문을 낼 수 있습니다. 지정가 주문은 Open Orders에서 취소할 수 있습니다.
-세션과 주문 기록은 첫 실행 때 생성되는 `backend/data/prototype.sqlite`에 저장됩니다.
-같은 브라우저에서 새로고침하면 진행 중인 세션을 이어갈 수 있습니다.
-서버가 종료되거나 브라우저와 연결이 10초 이상 끊기면 세션은 일시정지 상태에서 이어집니다.
+[localhost:3000](http://localhost:3000)에서 BTCUSDT 또는 ETHUSDT 시뮬레이션을 시작할 수 있습니다.
+재생 중이나 일시정지 상태에서 시장가와 지정가 주문을 낼 수 있습니다. 지정가 주문은 Open Orders에서 취소할 수 있습니다.
+같은 브라우저에서 새로고침하면 진행 중인 세션을 이어갈 수 있습니다. 서버를 재시작하거나 브라우저와
+10초 이상 연결이 끊기면 마지막으로 저장된 시점에서 일시정지합니다. 데이터베이스당 백엔드 프로세스 하나를 실행합니다.
 
-시세는 서버에서 생성한 재현 가능한 샘플입니다. Mark 가격, 증거금, 수수료 및 청산은
-시연용으로 단순화되어 있습니다.
+### 바이낸스 과거 시세 수집
+
+`backend`에서 아래 명령으로 [바이낸스 USDⓈ-M 공개 API](https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data)의
+거래 가격과 Mark 가격을 가져옵니다. 시작 시각은 UTC 분 단위로 지정하고 40시간 전체가 이미 종료된 구간을 선택합니다.
+
+```powershell
+npm.cmd run db:import:binance -- BTCUSDT 2024-03-12T08:00:00Z
+npm.cmd run db:import:binance -- ETHUSDT 2024-03-12T08:00:00Z
+```
+
+각 명령은 연속된 1분봉 2,400개를 검증한 뒤 한 트랜잭션으로 저장합니다. 겹치는 봉은 기존 값을 유지합니다.
+새 세션은 해당 종목에서 시작 시각이 가장 최근인 구간을 선택하고 그 안에서 무작위로 시작합니다.
+수집 전에는 샘플을 사용합니다. 기존 세션은 원래 시세를 유지합니다. 증거금·수수료·청산은 시연용 계산입니다.
+
+`npm.cmd test`는 연결된 PostgreSQL에 별도 테스트 스키마를 만들고 검증 후 삭제합니다. 스키마 생성 권한이 필요합니다.
+
+### 기존 SQLite 기록 이전
+
+기존 서버를 종료한 뒤, 빈 PostgreSQL 데이터베이스를 가리키는 `DATABASE_URL`을 설정합니다.
+`backend`에서 다음 명령을 실행하면 `data/prototype.sqlite`의 다섯 테이블을 한 트랜잭션에서 옮깁니다.
+
+```powershell
+npm.cmd run db:migrate:sqlite
+```
+
+다른 SQLite 파일은 명령 뒤에 `-- <파일 경로>`를 붙여 지정합니다. 원본 파일은 읽기 전용으로 열고,
+목적지에 기존 기록이 있는 경우 이전을 중단합니다. 완료 후 `npm.cmd start`로 앱을 실행합니다.
 
 ### 기술 스택
 
@@ -136,7 +171,7 @@ BTCUSDT 또는 ETHUSDT를 골라 시작하면 샘플 시세가 재생됩니다. 
 |---|---|
 | Frontend | HTML, CSS, Vanilla JavaScript, Canvas 2D |
 | Backend | Node.js, Express |
-| Database | SQLite (`node:sqlite`) |
+| Database | PostgreSQL (`pg`) |
 | Deployment |  |
 | 기타 |  |
 

@@ -126,7 +126,8 @@ function render() {
   setText("symbol", symbol + " Perp");
   setText("last", money(market.lastPrice));
   setText("mark", money(market.markPrice));
-  setText("time", state.simulatedTime.slice(0, 16).replace("T", " ") + " UTC");
+  const source = state.marketSource === "BINANCE" ? "Binance" : "샘플";
+  setText("time", source + " · " + state.simulatedTime.slice(0, 16).replace("T", " ") + " UTC");
   el("time").dateTime = state.simulatedTime;
   setText("replay-status", status === "PAUSED" ? "Paused" : status === "ENDED" ? "Ended" : "Replay");
   setText("pause", status === "PAUSED" ? "▶ Resume" : "Ⅱ Pause");

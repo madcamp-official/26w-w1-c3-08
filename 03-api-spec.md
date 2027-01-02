@@ -31,6 +31,8 @@ v0.1 · 2027-01-01 · 검토용 초안
 | A-12 | POST | /sessions/:id/end | 시뮬레이션 종료 | P0 |
 | A-13 | GET | /sessions/:id/orders | 주문 기록 목록 | P1 |
 | A-14 | GET | /sessions/:id/trades | 체결 기록 목록 | P1 |
+| A-15 | GET, PATCH | /users/me | 내 프로필 조회 및 닉네임 변경 | P1 |
+| A-16 | GET | /sessions | 내 시뮬레이션 목록 | P1 |
 
 포지션 종료는 A-10의 `reduceOnly:true`로 구현하므로 별도 종료 엔드포인트를 만들지 않는다.
 
@@ -156,8 +158,16 @@ OPEN 주문만 취소 가능. 이미 종료된 주문인 경우 409 ORDER_NOT_OP
 
 ### A-13 / A-14 — 기록 (P1)
 
-GET .../orders 또는 .../trades `?limit=50&cursor=<opaque>`.
-서버는 본인의 세션 기록만 반환하며 생성/체결 순서 역순, 다음 cursor를 제공한다. P0부터 기록 자체는 DB에 남긴다.
+주문은 주문 객체를, 체결은 `orderId, side, quantity, price, fee, realizedPnl, time`을 반환한다.
+다른 게스트의 세션은 404로 처리한다.
+
+### A-15 / A-16 — 프로필과 시뮬레이션 목록
+
+- `GET /users/me`는 `userId, nickname, createdAt, lastSeenAt`을 반환한다. 마지막 접속 시각은 게스트 생성·복원 시 갱신한다.
+- `PATCH /users/me`에 `{"nickname":"연습생"}`을 보내면 변경된 프로필을 반환한다. 양끝 공백을 제외한 1~24자이며 제어 문자는 허용하지 않는다.
+- `GET /sessions`는 본인의 진행·종료 세션을 반환한다. 각 항목은 `sessionId, symbol, status, createdAt, updatedAt, initialSeed, realizedPnl, totalFees, liquidationLoss, ended, marketSource`를 포함한다. 기존 기록에 없는 시각은 null이다.
+- State와 세션 목록에서 `marketSource`는 `BINANCE` 또는 `SAMPLE`이다.
+- A-13, A-14, A-16은 저장 순서 역순으로 `{"data":{"items":[],"nextCursor":null}}` 형태를 반환한다. `limit`은 1~100이고 기본값은 50이다. 첫 요청에서는 `cursor`를 생략하고 다음 요청에 직전 `nextCursor`를 전달한다. null이면 마지막 페이지다.
 
 ## 4. 공통 데이터 객체
 
@@ -221,4 +231,4 @@ GET .../orders 또는 .../trades `?limit=50&cursor=<opaque>`.
 - 서버는 tick과 주문을 동일 세션 기준으로 serialize한다. 서버 시작 시 RUNNING을 PAUSED로 복구하고, 마지막 저장 봉부터 이어간다.
 - 상태 버전 및 requestId로 지연·중복 응답을 안전하게 처리한다.
 - 네트워크 끊김 감지는 polling heartbeat로 구현하는 방안을 제안한다. 예시 마지막 인증 상태 조회 10초 초과 시 자동 PAUSED. 새로고침/재접속은 기존 세션 이어하기.
-- 거래 규칙은 01-feature-spec.md, DB 저장 구조는 04-database-design.md를 참조한다. 클라이언트의 계산은 화면 미리보기에만 사용한다.
+- 거래 규칙은 01-feature-spec.md, DB 저장 구조는 [backend/schema.sql](backend/schema.sql)를 참조한다. 클라이언트의 계산은 화면 미리보기에만 사용한다.
