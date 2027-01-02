@@ -1,30 +1,44 @@
-// 담당: A | 회원가입, 로그인, 로그아웃, 현재 사용자
-const express = require("express");
+const router = require("express").Router();
+const bcrypt = require("bcrypt");
+const db = require("../store");
 const requireLogin = require("../middleware/requireLogin");
 
-const router = express.Router();
-const notReady = (req, res) => res.status(501).json({ error: "아직 구현되지 않았습니다." });
+router.post("/signup", async (req, res) => {
+  const { username, nickname, password } = req.body ?? {};
+  if (typeof username !== "string" || !username.trim() || username.length > 40 ||
+      typeof nickname !== "string" || !nickname.trim() || nickname.length > 12 ||
+      typeof password !== "string" || password.length < 8 || Buffer.byteLength(password) > 72) {
+    return res.status(400).json({ error: "아이디 1~40자, 닉네임 1~12자, 비밀번호 8자 이상(최대 72바이트)을 입력하세요." });
+  }
+  const hash = await bcrypt.hash(password, 12);
+  const result = await db.query(`INSERT INTO users(username,nickname,password_hash)
+    VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id`, [username.trim(), nickname.trim(), hash]);
+  if (!result.rowCount) return res.status(409).json({ error: "이미 사용 중인 아이디 또는 닉네임입니다." });
+  res.status(201).json(result.rows[0]);
+});
 
-// TODO(A) POST /api/signup : 회원가입
-// - 받는 값: username, nickname, password
-// - 빈 값과 중복된 username, nickname을 검사합니다.
-// - 비밀번호는 bcrypt 해시로만 저장합니다.
-// - SQL에 값을 넣을 때는 ?를 사용합니다.
-router.post("/signup", notReady);
+router.post("/login", async (req, res, next) => {
+  const { username, password } = req.body ?? {};
+  const invalid = () => res.status(401).json({ error: "아이디 또는 비밀번호를 확인하세요." });
+  if (typeof username !== "string" || typeof password !== "string" || Buffer.byteLength(password) > 72) return invalid();
+  const { rows: [user] } = await db.query("SELECT id, password_hash FROM users WHERE username=$1", [username.trim()]);
+  if (!user || !await bcrypt.compare(password, user.password_hash)) return invalid();
+  req.session.regenerate(error => {
+    if (error) return next(error);
+    req.session.userId = user.id;
+    req.session.save(err => err ? next(err) : res.json({ id: user.id }));
+  });
+});
 
-// TODO(A) POST /api/login : 로그인
-// - 받는 값: username, password
-// - bcrypt.compare로 비밀번호를 확인합니다.
-// - 성공하면 req.session.regenerate로 세션을 새로 발급한 뒤 req.session.userId에 회원 id를 저장합니다.
-// - SQL에 값을 넣을 때는 ?를 사용합니다.
-router.post("/login", notReady);
+router.post("/logout", requireLogin, (req, res, next) => {
+  req.session.destroy(error => error ? next(error) : res.clearCookie("connect.sid").json({ ok: true }));
+});
 
-// TODO(A) POST /api/logout : 로그아웃
-// - req.session.destroy로 세션을 없앱니다.
-router.post("/logout", requireLogin, notReady);
-
-// TODO(A) GET /api/me : 현재 사용자
-// - req.userId로 찾아 id, username, nickname만 보냅니다. password_hash는 보내지 않습니다.
-router.get("/me", requireLogin, notReady);
-
+router.get("/me", requireLogin, async (req, res) => {
+  const { rows: [user] } = await db.query(`SELECT id, username, nickname,
+    (SELECT max(profit_rate)::float8 FROM game_records WHERE user_id=users.id) AS "bestRate"
+    FROM users WHERE id=$1`, [req.userId]);
+  if (!user) return res.status(401).json({ error: "로그인이 필요합니다." });
+  res.json(user);
+});
 module.exports = router;

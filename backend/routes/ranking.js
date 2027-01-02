@@ -1,13 +1,11 @@
-// 담당: A | 랭킹
-const express = require("express");
+const router = require("express").Router();
+const db = require("../store");
 
-const router = express.Router();
-const notReady = (req, res) => res.status(501).json({ error: "아직 구현되지 않았습니다." });
-
-// TODO(A) GET /api/ranking : 상위 10명
-// - 회원별 최고 수익률을 기준으로 높은 순서대로 정렬합니다. (임시 기준)
-// - 보내는 값: rank, nickname, profitRate
-// - SQL에 값을 넣을 때는 ?를 사용합니다.
-router.get("/ranking", notReady);
-
+router.get("/ranking", async (req, res) => {
+  const result = await db.query(`SELECT nickname, max(profit_rate)::float8 AS "profitRate",
+      rank() OVER (ORDER BY max(profit_rate) DESC)::int AS rank
+    FROM game_records JOIN users ON users.id = user_id
+    GROUP BY users.id ORDER BY rank, users.id LIMIT 10`);
+  res.json(result.rows);
+});
 module.exports = router;

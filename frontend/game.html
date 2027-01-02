@@ -1,95 +1,90 @@
-<!DOCTYPE html>
-<!-- 담당: B | 게임 화면 -->
+<!doctype html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Leverage Survival</title>
-  <link rel="stylesheet" href="css/common.css">
-  <link rel="stylesheet" href="css/game.css">
+  <link rel="stylesheet" href="/css/game.css">
+  <script type="module" src="/js/game.js"></script>
 </head>
 <body>
-  <div class="page">
-
-    <div class="panel top">
-      <a class="muted" href="main.html">← 메인으로</a>
-      <span class="muted">Last <b class="up" id="last"></b></span>
-      <span class="muted">Mark <b style="color:#f1f5fb" id="mark"></b></span>
-      <span class="muted">시장 시각 <span style="color:#f1f5fb" id="clock"></span></span>
-      <span class="muted small">가상 시세</span>
-      <div class="play">
-        <span class="muted" id="state">Paused</span>
-        <button id="resume">▶ Resume</button>
-        <button class="speed on" data-speed="1">1×</button>
-        <button class="speed" data-speed="5">5×</button>
-        <button class="speed" data-speed="20">20×</button>
-      </div>
+  <header class="header">
+    <a class="brand" href="/main.html"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>LEVERAGE SURVIVAL</a>
+    <div id="header-market" class="header-market" hidden>
+      <span class="divider"></span><span class="badge">SIMULATION</span><strong id="symbol"></strong>
+      <button id="end" class="danger-quiet">End Simulation</button>
     </div>
+  </header>
 
-    <div class="main">
-      <div class="panel">
-        <div class="frames">
-          <button class="frame on" data-minutes="1">1m</button>
-          <button class="frame" data-minutes="5">5m</button>
-          <button class="frame" data-minutes="15">15m</button>
-          <button class="frame" data-minutes="60">1h</button>
-          <span id="ohlc" class="muted"></span>
+  <main id="simulation" class="simulation" hidden>
+    <div class="market-strip panel">
+      <div class="metric"><span>Last</span><strong id="last"></strong></div>
+      <div class="metric"><span>Mark</span><strong id="mark"></strong></div>
+      <div class="metric clock"><span>시장 시각</span><time id="time"></time></div>
+      <div class="replay"><span>1× · 남은 시간</span><strong id="replay-status">05:00</strong></div>
+    </div>
+    <p id="connection" class="error connection" role="alert" hidden></p>
+    <div class="workspace">
+      <section class="chart panel" aria-label="캔들 차트">
+        <div class="chart-head">
+          <div id="intervals" class="segments" aria-label="캔들 간격">
+            <button data-interval="1m" aria-pressed="true">1m</button><button data-interval="5m">5m</button>
+            <button data-interval="15m">15m</button><button data-interval="1h">1h</button>
+          </div>
+          <span id="ohlc" class="ohlc"></span><button id="chart-live" class="quiet" hidden>최신 봉</button>
         </div>
-        <svg id="chart" role="img" aria-label="비트코인 캔들 차트"></svg>
-      </div>
+        <div class="plot"><canvas id="chart" role="img" aria-label="가격 캔들과 거래량 차트"></canvas></div>
+      </section>
 
-      <div class="panel order">
+      <section class="order panel">
         <h2>ORDER</h2>
-        <div class="two">
-          <div class="box" title="이 거래에 건 담보금까지만 잃는 방식">Isolated</div>
-          <select id="leverage" aria-label="레버리지">
-            <option value="1">1×</option><option value="2">2×</option><option value="5">5×</option>
-            <option value="10" selected>10×</option><option value="20">20×</option>
-          </select>
+        <div class="order-settings">
+          <button id="isolated">Isolated <span>ⓘ</span></button><button id="leverage"></button>
         </div>
-        <div class="two">
-          <button class="type on" data-type="market">Market</button>
-          <button class="type" data-type="limit">Limit</button>
+        <div id="order-types" class="segments">
+          <button data-type="MARKET" aria-pressed="true">Market</button><button data-type="LIMIT" aria-pressed="false">Limit</button>
         </div>
-        <div class="field" id="price-row" hidden>
-          <label class="muted" for="price">Price</label><input id="price" type="number" min="0" step="0.1"><span class="small muted">USDT</span>
-        </div>
-        <div class="field">
-          <label class="muted" for="size">Size</label><input id="size" type="number" min="0" step="0.001" placeholder="0.000"><span class="small muted">BTC</span>
-        </div>
-        <input id="slider" type="range" min="0" max="100" value="0" aria-label="사용할 잔액 비율">
-        <div class="line small muted"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
-        <div class="line"><span>Available</span><b id="available"></b></div>
-        <div class="two" style="margin-top:8px">
-          <button id="long">Buy / Long</button>
-          <button id="short">Sell / Short</button>
-        </div>
-        <div class="small" id="message" role="status" style="min-height:18px"></div>
-        <div class="result small">
-          <div class="line"><span class="muted">Liq. Price Long / Short</span><span id="liq"></span></div>
-          <div class="line"><span class="muted">Margin USDT</span><span id="margin"></span></div>
-          <div class="line"><span class="muted">Fee USDT</span><span id="fee"></span></div>
-        </div>
+        <form id="order-form">
+          <label id="price-field" class="field" hidden>Price <div><input id="price" type="number" min="0.1" step="0.1" inputmode="decimal"><span>USDT</span></div></label>
+          <label class="field">Size <div><input id="quantity" type="number" min="0.001" step="0.001" placeholder="0.000" inputmode="decimal"><span id="base-asset">BTC</span></div></label>
+          <label class="size-range"><span class="visually-hidden">최대 주문 수량에 대한 비율</span><input id="size-range" type="range" min="0" max="100" value="0"></label>
+          <div class="range-labels"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+          <div class="order-line"><span>Available</span><strong id="order-available"></strong></div>
+          <div class="order-actions"><button class="long" value="BUY">Buy / Long</button><button class="short" value="SELL">Sell / Short</button></div>
+        </form>
+        <p id="order-message" role="status" class="order-message"></p>
+        <dl class="estimate">
+          <div><dt>Liq. Price <small>Long / Short</small></dt><dd id="quote-liq">—</dd></div>
+          <div><dt>Margin <small>Long / Short</small></dt><dd id="quote-cost">—</dd></div>
+          <div><dt>Fee <small>USDT</small></dt><dd id="quote-fee">—</dd></div>
+        </dl>
+      </section>
+    </div>
+    <section class="account panel" aria-label="잔고">
+      <div><span>Wallet Balance</span><strong id="wallet"></strong></div>
+      <div><span>Available</span><strong id="available"></strong></div>
+      <div><span>Equity</span><strong id="equity"></strong></div>
+      <div><span>Unrealized PNL</span><strong id="pnl"></strong></div>
+    </section>
+    <section class="positions panel">
+      <div class="table-tabs">
+        <button id="positions-tab" aria-pressed="true">Positions (0)</button>
+        <button id="orders-tab" aria-pressed="false">Open Orders (0)</button>
       </div>
-    </div>
+      <div id="table" class="table-scroll"></div>
+    </section>
+  </main>
 
-    <div class="panel wallet">
-      <div><span class="muted">Wallet Balance</span><b class="money"></b></div>
-      <div><span class="muted">Available</span><b class="money"></b></div>
-      <div><span class="muted">Equity</span><b class="money"></b></div>
-      <div><span class="muted">Unrealized PNL</span><b>0.00 USDT</b></div>
-    </div>
-
-    <div class="panel">
-      <div class="tabs">
-        <button class="tab on" data-empty="열린 포지션이 없습니다.">Positions (0)</button>
-        <button class="tab" data-empty="대기 중인 주문이 없습니다.">Open Orders (0)</button>
+  <dialog id="dialog">
+    <form id="dialog-form">
+      <div class="dialog-head"><h2 id="dialog-title"></h2><button id="dialog-x" type="button" class="quiet" aria-label="닫기">✕</button></div>
+      <div id="dialog-content" class="dialog-content"></div>
+      <p id="dialog-error" class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="dialog-cancel" type="button">Cancel</button>
+        <button id="dialog-submit" class="primary"></button>
       </div>
-      <div id="empty" class="muted">열린 포지션이 없습니다.</div>
-    </div>
-  </div>
-
-  <script src="js/api.js"></script>
-  <script src="js/game.js"></script>
+    </form>
+  </dialog>
 </body>
 </html>

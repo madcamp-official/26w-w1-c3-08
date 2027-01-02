@@ -49,29 +49,30 @@
     <div class="panel best"><span class="muted">내 최고 전적</span><b>아직 없음</b></div>
     <div class="panel list">
       <table>
-        <thead><tr><th>순위</th><th>닉네임</th><th>수익률</th><th>라운드</th></tr></thead>
+        <thead><tr><th>순위</th><th>닉네임</th><th>수익률</th></tr></thead>
         <tbody id="list"></tbody>
       </table>
     </div>
   </div>
 
+  <script src="js/api.js"></script>
   <script>
-    const percent = (n) => (n > 0 ? "+" : "") + n.toFixed(2) + "%";
-
-    // 예시 순위
-    const rankings = [
-      { nickname: "캔들러너", returnRate: 14.2, round: 4 },
-      { nickname: "마켓웨이브", returnRate: 9.8, round: 3 },
-      { nickname: "롱숏연습생", returnRate: -6.45, round: 2 },
-    ];
-
-    rankings.forEach((record, i) => {
-      const row = document.getElementById("list").insertRow();
-      for (const value of [i + 1, record.nickname, percent(record.returnRate), record.round]) {
-        row.insertCell().textContent = value;
+    const percent = n => (n > 0 ? "+" : "") + n.toFixed(2) + "%";
+    const best = document.querySelector(".best b");
+    api("/api/me").then(user => {
+      if (user.bestRate != null) best.textContent = percent(user.bestRate);
+    }).catch(() => { best.textContent = "로그인 후 확인"; });
+    const list = document.getElementById("list");
+    api("/api/ranking").then(records => {
+      if (!records.length) list.insertRow().insertCell().textContent = "기록 없음";
+      for (const record of records) {
+        const row = list.insertRow();
+        for (const value of [record.rank, record.nickname, percent(record.profitRate)]) {
+          row.insertCell().textContent = value;
+        }
+        row.cells[2].className = record.profitRate > 0 ? "up" : "down";
       }
-      row.cells[2].className = record.returnRate > 0 ? "up" : "down";
-    });
+    }).catch(error => { list.insertRow().insertCell().textContent = error.message; });
   </script>
 </body>
 </html>

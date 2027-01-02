@@ -1,71 +1,15 @@
-# 배포와 서버 이전
+# PostgreSQL 배포
 
-서버마다 다른 값은 `backend/.env`에만 있습니다. 서버를 옮겨도 코드는 고치지 않습니다.
-옮겨야 하는 것은 **코드, `.env`, DB 파일** 세 가지입니다.
+1. [설치 안내](../README.md)에 따라 의존성과 DB를 준비합니다. 서버 한 개를 실행합니다.
+2. NODE_ENV=production, DATABASE_URL, PORT, 무작위 SESSION_SECRET(32자 이상)을 설정하고 DEV_USER_ID는 비웁니다.
+3. 같은 호스트의 HTTPS 리버스 프록시가 127.0.0.1의 앱 포트로 연결하고 X-Forwarded-Proto를 https로 덮어쓰게 합니다.
+4. npm run seed:charts로 바이낸스 USDⓈ-M의 2024-03-12 08:00 UTC부터 40시간을 수집합니다.
+   다른 구간은 npm run db:import:binance -- BTCUSDT 2024-04-01T00:00:00Z 형식으로 지정합니다.
+   ETHUSDT도 수집 가능하지만 게임 화면과 랭킹은 BTCUSDT 전용입니다.
+5. npm start 후 GET /api/health를 확인합니다. 새 게임은 가장 최근 시작 구간에서 무작위로 시작합니다.
+   시세가 비어 있으면 시작 요청은 503을 반환합니다.
 
-## 1. 새 서버에 처음 설치하기
-
-Node.js 22 이상과 Git이 필요합니다.
-
-```bash
-git clone <저장소 주소>
-cd <저장소 폴더>/backend
-npm ci
-cp .env.example .env
-```
-
-`.env`를 배포 서버에 맞게 고칩니다.
-
-| 이름 | 값 |
-|---|---|
-| `NODE_ENV` | `production` |
-| `PORT` | 서버에서 사용할 포트 |
-| `DB_PATH` | DB 파일 위치. 예: `/home/me/data/game.db` (폴더는 미리 만들기) |
-| `SESSION_SECRET` | 아래 명령으로 만든 무작위 값 |
-| `DEV_USER_ID` | 비워 두기 |
-
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-```
-
-`npm start`로 서버를 켭니다. 표는 자동으로 만들어집니다.
-seed 명령은 `production`에서 실행되지 않으므로, 실제 차트 데이터는 B가 따로 준비해야 합니다.
-
-## 2. 백업하기
-
-```bash
-cd backend
-npm run backup
-```
-
-`backend/backups/`에 시각이 적힌 파일이 생깁니다(UTC 기준). 서버를 끄지 않아도 됩니다.
-서버가 고장 나면 백업도 함께 사라질 수 있으니 다른 컴퓨터에도 복사해 둡니다.
-백업에는 회원 정보가 있으므로 Git이나 공개된 곳에 올리지 않습니다.
-
-## 3. 다른 서버로 옮기기
-
-1. 새 서버에 1번처럼 코드를 설치하고 `.env`를 만듭니다. 아직 서버는 켜지 않습니다.
-2. `SESSION_SECRET`은 **기존 서버와 같은 값**으로 적습니다. 값이 다르면 모두 다시 로그인해야 합니다.
-3. 기존 서버를 끕니다. 이후의 기록이 빠지는 것을 막기 위해서입니다. 진행 중인 게임은 사라집니다.
-4. 기존 서버에서 `npm run backup`을 실행합니다.
-5. 백업 파일을 새 서버의 `DB_PATH` 위치로 복사합니다.
-
-   ```bash
-   scp backups/<백업 파일> <사용자>@<새 서버>:<DB_PATH에 적은 위치>
-   ```
-
-6. 새 서버에서 `npm start`를 실행하고 로그인과 랭킹을 확인합니다.
-7. 주소(도메인)를 새 서버로 연결합니다. 주소가 바뀌면 브라우저의 로그인은 풀립니다.
-8. 문제가 없을 때까지 기존 서버의 DB와 백업을 지우지 않습니다.
-
-## 4. 백업으로 되돌리기
-
-1. 서버를 끕니다.
-2. 현재 DB 파일의 이름을 바꿔 보관합니다. 같은 이름의 `-journal`, `-wal` 파일이 있으면 함께 옮깁니다.
-3. 백업 파일을 `DB_PATH` 위치에 복사하고 서버를 켭니다.
-
-## 5. 아직 정하지 않은 것
-
-- 어느 서버에 배포할지
-- 터미널을 닫아도 서버가 계속 켜져 있게 하는 방법
-- HTTPS 설정. 실제 회원을 받기 전에 필요합니다. HTTPS를 적용할 때 `server.js`의 쿠키에 `secure` 설정도 추가합니다.
+PostgreSQL 클라이언트 도구를 PATH에 추가하고 backend에서 npm run backup을 실행하면
+backups 폴더에 pg_dump 사용자 지정 형식의 백업이 생깁니다. 복구할 때는 별도 빈 DB에
+pg_restore -d 대상DB 백업파일 명령을 실행하고 내용을 검증한 후 연결 주소를 바꿉니다.
+DB 백업과 .env에는 비공개 정보가 있으므로 Git에 추가하지 않습니다.

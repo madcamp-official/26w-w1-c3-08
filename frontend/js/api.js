@@ -18,8 +18,9 @@ async function api(path, { method = "GET", body } = {}) {
 
   const data = await res.json().catch(() => null);
   if (!res.ok) {
-    const error = new Error(data?.error || "요청을 처리하지 못했습니다.");
+    const error = new Error(data?.error?.message || data?.error || "요청을 처리하지 못했습니다.");
     error.status = res.status;
+    error.details = data?.error?.details;
     throw error;
   }
   return data;

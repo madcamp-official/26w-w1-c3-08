@@ -44,96 +44,30 @@
 
 ---
 
-## 기능 명세서
+## 레버리지 서바이벌 실행
 
-| 기능 | 설명 | 우선순위 |
-|---|---|---|
-|  |  | 필수 |
-|  |  | 필수 |
-|  |  | 선택 |
-|  |  | 선택 |
+Node.js 24 이상과 PostgreSQL 14 이상을 사용합니다. 로컬 개발 DB를 만든 후 다음 순서로 실행합니다.
 
----
-
-## IA 및 화면 설계서
-
-### 서비스 구조 (IA)
-
-<!-- Figma 링크 또는 이미지 첨부 -->
-
-### 페이지별 화면 설계
-
-| 페이지 | 주요 UI 요소 | 사용자 행동 | 비고 |
-|---|---|---|---|
-| 메인 |  |  |  |
-|  |  |  |  |
-|  |  |  |  |
-
----
-
-## DB 스키마
-
-<!-- ERD 이미지 또는 테이블 정의 -->
-
-### 테이블 목록
-
-| 테이블명 | 설명 |
-|---|---|
-|  |  |
-|  |  |
-
-### 주요 테이블 스키마
-
-```sql
--- 예시
-CREATE TABLE users (
-  id INT PRIMARY KEY AUTO_INCREMENT,
-  ...
-);
+```powershell
+Set-Location backend
+npm.cmd ci
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
----
+`backend/.env`의 DATABASE_URL에 PostgreSQL 접속 주소를 설정합니다. 실행 계정에 테이블 생성 권한이 필요합니다.
 
-## API 문서
-
-| Method | Endpoint | 설명 | 요청 | 응답 | 인증 |
-|---|---|---|---|---|---|
-| GET |  |  |  |  |  |
-| POST |  |  |  |  |  |
-| PUT |  |  |  |  |  |
-| DELETE |  |  |  |  |  |
-
----
-
-## 배포 결과물
-
-- **서비스 URL:**
-- **시연 영상:** (선택)
-
-### 실행 방법
-
-```bash
-# 환경 설정
-cp .env.example .env
-
-# 의존성 설치
-npm install   # 또는 pip install -r requirements.txt 등
-
-# 실행
-npm run dev
+```powershell
+npm.cmd run seed:charts
+npm.cmd start
 ```
 
-### 기술 스택
+[로컬 앱](http://localhost:3000)에서 회원가입 후 로그인합니다. 테스트 계정이 필요하면 개발 DB에서만
+`npm.cmd run seed:users`를 실행합니다. test1~test4의 비밀번호는 test1234입니다. 가짜 전적은 생성하지 않습니다.
 
-| 분류 | 사용 기술 |
-|---|---|
-| Frontend |  |
-| Backend |  |
-| Database |  |
-| Deployment |  |
-| 기타 |  |
-
----
+- [게임 규칙과 API](docs/SPEC.md) · [협업](docs/TEAM.md) · [배포와 백업](docs/DEPLOY.md) · [DB 구조](backend/schema.sql)
+- `npm.cmd test`는 별도 임시 스키마에 테스트 데이터를 만들고 정리합니다. DB의 스키마 생성 권한이 필요합니다.
+- 기존 프로토타입의 게스트 기록은 기존 테이블에 남습니다. 회원 전적에 포함하지 않습니다.
+- 초기 기능·화면 명세와 SQLite 이전 도구는 feature/leverage-survival-prototype 브랜치에 있습니다.
 
 ## 회고 문서
 

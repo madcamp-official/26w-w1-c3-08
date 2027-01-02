@@ -12,26 +12,27 @@
   <header>
     <div class="wrap">
       <a class="logo" href="main.html"><span>LS</span>레버리지 서바이벌</a>
-      <a class="button" href="index.html">로그아웃</a>
+      <a class="button" id="logout" href="index.html">로그아웃</a>
     </div>
   </header>
 
   <div class="wrap">
     <div class="welcome">
-      <h1><span class="nickname">플레이어01</span>님, 어서 오세요</h1>
-      <p class="muted">토큰을 사용해 새 게임을 시작하거나 지난 전적을 확인하세요.</p>
+      <h1><span class="nickname">—</span>님, 어서 오세요</h1>
+      <p class="muted">BTCUSDT 선물 거래로 최고 수익률에 도전하세요.</p>
     </div>
 
     <div class="info">
-      <div class="panel"><span class="muted">닉네임</span><b class="nickname">플레이어01</b></div>
-      <div class="panel"><span class="muted">보유 토큰</span><b class="tokens accent">3</b></div>
+      <div class="panel"><span class="muted">닉네임</span><b class="nickname">—</b></div>
+      <div class="panel"><span class="muted">최고 수익률</span><b id="best" class="accent">—</b></div>
     </div>
 
     <div class="cards">
       <div class="panel">
         <h2>게임 시작</h2>
-        <p class="muted">토큰 1개를 사용하면 5분 라운드를 시작할 수 있어요.</p>
-        <a class="button primary" href="game.html">게임 시작</a>
+        <p class="muted">1,000 USDT로 5분간 거래합니다. 창을 닫아도 시간은 계속 흐릅니다.</p>
+        <button class="button primary" id="play" disabled>게임 시작</button>
+        <p id="message" role="status"></p>
       </div>
       <div class="panel">
         <h2>랭킹</h2>
@@ -40,8 +41,7 @@
       </div>
       <div class="panel">
         <h2>상점</h2>
-        <p class="muted">게임 토큰과 꾸미기 상품을 둘러보세요.</p>
-        <a class="button" href="shop.html">상점 가기</a>
+        <p class="muted">준비 중입니다.</p>
       </div>
     </div>
   </div>

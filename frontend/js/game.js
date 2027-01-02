@@ -1,159 +1,380 @@
-// 담당: B | 게임 화면의 동작
+import { makeChart } from "./gameChart.js";
 
-// ===== 가짜 데이터: 나중에 서버에서 받을 부분 =====
-const balance = 1000;   // USDT
-const FEE_RATE = 0.0005; // 수수료 0.05%
-const candles = [];      // 1분 막대: { time, open, high, low, close, volume }
+const el = id => document.getElementById(id);
+const id = new URLSearchParams(location.search).get("id");
+const moneyFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const money = value => moneyFmt.format(Number(value));
+const signed = value => (Number(value) > 0 ? "+" : "") + money(value);
+const tone = value => Number(value) > 0 ? "up" : Number(value) < 0 ? "down" : "";
+const path = id ? "/games/" + encodeURIComponent(id) : "";
+const chart = makeChart(el("chart"), el("ohlc"), el("chart-live"));
 
-function addCandle() {
-  const before = candles[candles.length - 1];
-  const open = before ? before.close : 55000;
-  let price = open, high = open, low = open;
-  for (let i = 0; i < 8; i++) {
-    price *= 1 + (Math.random() - 0.5) * 0.002;
-    high = Math.max(high, price);
-    low = Math.min(low, price);
-  }
-  const time = before ? before.time + 60000 : Date.UTC(2024, 2, 11);
-  candles.push({ time, open, high, low, close: price, volume: 8 + Math.random() * 30 });
-}
-for (let i = 0; i < 3000; i++) addCandle();
+let state;
+let orderType = "MARKET";
+let interval = "1m";
+let tableTab = "positions";
+let busy = false;
+let connected = true;
+let displayedResult = false;
+let chartToken = 0;
+let quoteToken = 0;
+let quoteTimer;
+let dialogAction;
+let pendingResult;
 
-// ===== 도우미 =====
-const $ = (id) => document.getElementById(id);
-const money = (n, digits = 2) => n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const timeText = (t) => new Date(t).toISOString().slice(0, 16).replace("T", " ");
-const lastPrice = () => candles[candles.length - 1].close;
-
-// 여러 버튼 중 하나만 선택
-function choose(name, action) {
-  document.querySelectorAll("." + name).forEach((button) => {
-    button.onclick = () => {
-      document.querySelectorAll("." + name).forEach((b) => b.classList.toggle("on", b === button));
-      action(button.dataset);
-    };
+function uuid() { return crypto.randomUUID(); }
+async function api(url, method = "GET", body) {
+  const response = await fetch("/api" + url, {
+    method,
+    ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
-}
-
-// ===== 차트 =====
-let minutes = 1;
-
-// 1분 막대를 5분, 15분, 1시간 막대로 합치기
-function grouped(count) {
-  const unit = minutes * 60000, result = [];
-  for (const c of candles.slice(-(count + 1) * minutes)) {
-    const time = Math.floor(c.time / unit) * unit;
-    const bar = result[result.length - 1];
-    if (!bar || bar.time !== time) result.push({ ...c, time });
-    else {
-      bar.high = Math.max(bar.high, c.high);
-      bar.low = Math.min(bar.low, c.low);
-      bar.close = c.close;
-      bar.volume += c.volume;
-    }
+  const payload = await response.json();
+  if (response.status === 401) location.replace("/login.html");
+  if (!response.ok) {
+    throw Object.assign(new Error(payload.error?.message ?? "요청에 실패했습니다."), {
+      code: payload.error?.code, details: payload.error?.details,
+    });
   }
-  return result.slice(-count);
+  return payload.data;
 }
 
-function drawChart() {
-  const width = $("chart").clientWidth, height = $("chart").clientHeight;
-  const right = width - 76, bottom = height - 110, base = height - 28;
-  const bars = grouped(Math.max(15, Math.floor(right / 12)));
-  const step = right / bars.length;
-  const max = Math.max(...bars.map((b) => b.high)), min = Math.min(...bars.map((b) => b.low));
-  const pad = (max - min) * 0.06, top = max + pad, low = min - pad;
-  const y = (p) => 12 + ((top - p) / (top - low)) * (bottom - 12);
-  const maxVolume = Math.max(...bars.map((b) => b.volume));
-  const text = (x, ty, value, more = "") => `<text x="${x}" y="${ty}" fill="#93a3bb" font-size="11" font-family="monospace" ${more}>${value}</text>`;
-
-  let svg = "";
-  for (let i = 0; i <= 5; i++) { // 가로선과 가격
-    const p = low + ((top - low) * i) / 5;
-    svg += `<path d="M0 ${y(p)}H${right}" stroke="#1d2b42"/>` +
-      (Math.abs(y(p) - y(lastPrice())) < 16 ? "" : text(right + 6, y(p) + 4, money(p, 1))); // 현재 가격표와 겹치면 생략
+function setText(id, value) { el(id).textContent = value; }
+function pressed(container, key, value) {
+  for (const button of el(container).querySelectorAll("button")) {
+    button.setAttribute("aria-pressed", button.dataset[key] === String(value));
   }
-  svg += text(8, bottom + 16, "Vol");
-  const every = Math.ceil(80 / step);
-  bars.forEach((b, i) => {
-    const x = i * step + step / 2, color = b.close >= b.open ? "#22d3a6" : "#f6707b";
-    const bodyTop = y(Math.max(b.open, b.close)), bodyHeight = Math.max(1, y(Math.min(b.open, b.close)) - bodyTop);
-    const volume = (b.volume / maxVolume) * 52;
-    if (i % every === 0 && x > 20 && x < right - 20) { // 세로선과 시간
-      svg += `<path d="M${x} 0V${base}" stroke="#1d2b42"/>` + text(x, height - 10, timeText(b.time).slice(11), 'text-anchor="middle"');
-    }
-    svg += `<path d="M${x} ${y(b.high)}V${y(b.low)}" stroke="${color}"/>`;
-    svg += `<rect x="${x - step * 0.35}" y="${bodyTop}" width="${step * 0.7}" height="${bodyHeight}" fill="${color}"/>`;
-    svg += `<rect x="${x - step * 0.35}" y="${base - volume}" width="${step * 0.7}" height="${volume}" fill="${color}" opacity="0.45"/>`;
-  });
-  const now = lastPrice(); // 현재 가격 표시
-  svg += `<path d="M0 ${y(now)}H${right}" stroke="#22e0bd" stroke-dasharray="3 3"/>`;
-  svg += `<rect x="${right}" y="${y(now) - 10}" width="76" height="20" rx="2" fill="#0f5f54"/>`;
-  svg += `<text x="${right + 6}" y="${y(now) + 4}" fill="#fff" font-size="11" font-weight="700" font-family="monospace">${money(now, 1)}</text>`;
-  $("chart").innerHTML = svg;
-
-  const b = bars[bars.length - 1];
-  $("ohlc").textContent = `O ${money(b.open, 1)} · H ${money(b.high, 1)} · L ${money(b.low, 1)} · C ${money(b.close, 1)} · V ${money(b.volume)}`;
+}
+function errorMessage(error) {
+  return error instanceof TypeError ? "서버에 연결할 수 없습니다. 서버 실행 상태를 확인하세요." : error.message;
+}
+function orderMessage(text, error = false) {
+  el("order-message").classList.toggle("error", error);
+  setText("order-message", text);
+}
+function connectMessage(text) {
+  el("connection").hidden = !text;
+  setText("connection", text);
 }
 
-// ===== 주문 미리보기 =====
-let type = "market";
-
-const orderPrice = () => (type === "limit" ? $("price").valueAsNumber || 0 : lastPrice());
-
-function showPreview() {
-  const leverage = Number($("leverage").value), price = orderPrice(), size = $("size").valueAsNumber || 0;
-  const valid = price > 0 && size > 0;
-  $("liq").textContent = valid ? `${leverage === 1 ? "—" : money(price * (1 - 1 / leverage), 1)} / ${money(price * (1 + 1 / leverage), 1)}` : "— / —";
-  $("margin").textContent = valid ? money((price * size) / leverage) : "—";
-  $("fee").textContent = valid ? money(price * size * FEE_RATE) : "—";
+function toggleControls() {
+  const isEnded = !state || state.status === "ENDED";
+  const disabled = busy || isEnded || !connected;
+  for (const button of document.querySelectorAll("#order-form button, #table button, #end")) button.disabled = disabled;
+  el("leverage").disabled = disabled;
+  el("leverage").title = state?.position || state?.openOrders.length ? "포지션과 미체결 주문이 없을 때 변경 가능합니다." : "";
 }
 
-// 막대를 움직이면 잔액의 몇 %인지에 맞춰 수량 계산
-$("slider").oninput = () => {
-  const price = orderPrice();
-  const most = price > 0 ? balance / (price * (1 / Number($("leverage").value) + FEE_RATE)) : 0;
-  $("size").value = (Math.floor(most * $("slider").value * 10) / 1000).toFixed(3);
-  showPreview();
-};
-$("leverage").onchange = () => ($("slider").value > 0 ? $("slider").oninput() : showPreview());
-$("size").oninput = () => { $("slider").value = 0; showPreview(); };
-$("price").oninput = showPreview;
-
-choose("type", (data) => {
-  type = data.type;
-  $("price-row").hidden = type !== "limit";
-  if (type === "limit") $("price").value = lastPrice().toFixed(1);
-  showPreview();
-});
-choose("frame", (data) => { minutes = Number(data.minutes); drawChart(); });
-choose("tab", (data) => { $("empty").textContent = data.empty; });
-
-// 아직 주문은 되지 않음: 나중에 주문 API를 연결할 곳
-$("long").onclick = $("short").onclick = () => { $("message").textContent = "주문 기능은 아직 연결되지 않았습니다."; };
-
-// ===== 재생과 일시정지 =====
-let timer = null, speed = 1;
+function accept(next) {
+  if (state && next.version < state.version) return;
+  const chartChanged = next.market.latestCandleOpenTime !== state?.market.latestCandleOpenTime;
+  const quoteChanged = next.version !== state?.version;
+  state = next;
+  render();
+  if (chartChanged) void loadChart();
+  if (quoteChanged) scheduleQuote();
+}
 
 function render() {
-  const last = candles[candles.length - 1];
-  $("last").textContent = money(last.close);
-  $("mark").textContent = money(last.close * 0.99996);
-  $("clock").textContent = timeText(last.time) + " UTC";
-  drawChart();
-  showPreview();
+  const { account, market, position, openOrders, symbol, status, leverage } = state;
+  setText("symbol", symbol + " Perp");
+  setText("last", money(market.lastPrice));
+  setText("mark", money(market.markPrice));
+  setText("time", "Binance · " + state.simulatedTime.slice(0, 16).replace("T", " ") + " UTC");
+  el("time").dateTime = state.simulatedTime;
+  const left = state.remainingSeconds;
+  setText("replay-status", [Math.floor(left / 60), left % 60].map(n => String(n).padStart(2, "0")).join(":"));
+  setText("leverage", leverage + "×  ▾");
+  setText("base-asset", symbol.replace("USDT", ""));
+  for (const [id, value] of Object.entries({
+    wallet: account.walletBalance, available: account.availableBalance,
+    "order-available": account.availableBalance, equity: account.equity,
+  })) setText(id, money(value) + " USDT");
+  setText("pnl", signed(account.unrealizedPnl) + " USDT");
+  el("pnl").className = tone(account.unrealizedPnl);
+  setText("positions-tab", "Positions (" + Number(Boolean(position)) + ")");
+  setText("orders-tab", "Open Orders (" + openOrders.length + ")");
+  renderTable();
+  toggleControls();
+  if (status === "ENDED" && !displayedResult) {
+    if (el("dialog-submit").disabled && el("dialog").open) pendingResult = true;
+    else showResult();
+  }
 }
 
-function play(on) {
-  clearInterval(timer);
-  timer = on ? setInterval(() => { addCandle(); render(); }, 1000 / speed) : null;
-  $("state").textContent = on ? "Playing" : "Paused";
-  $("resume").textContent = on ? "❚❚ Pause" : "▶ Resume";
+function addTable(headers, rows) {
+  const table = document.createElement("table");
+  const header = table.createTHead().insertRow();
+  for (const label of headers) {
+    const cell = document.createElement("th");
+    cell.scope = "col";
+    cell.textContent = label;
+    header.append(cell);
+  }
+  const body = table.createTBody();
+  for (const row of rows) {
+    const tr = body.insertRow();
+    for (const value of row) {
+      const cell = tr.insertCell();
+      cell.append(value);
+    }
+  }
+  const container = el("table");
+  const focused = container.contains(document.activeElement) ? document.activeElement.dataset.action : null;
+  const prior = container.querySelector("table");
+  if (prior?.innerHTML === table.innerHTML) return;
+  container.replaceChildren(table);
+  if (focused) Array.from(container.querySelectorAll("button")).find(button => button.dataset.action === focused)?.focus();
 }
-$("resume").onclick = () => play(!timer);
-choose("speed", (data) => { speed = Number(data.speed); if (timer) play(true); });
+function colored(text, className) {
+  const span = document.createElement("span");
+  span.className = className;
+  span.textContent = text;
+  return span;
+}
+function tableButton(label, action) {
+  const button = document.createElement("button");
+  button.textContent = label;
+  button.dataset.action = action;
+  return button;
+}
+function emptyTable(message) {
+  if (el("table").textContent === message) return;
+  const p = document.createElement("p");
+  p.className = "empty";
+  p.textContent = message;
+  el("table").replaceChildren(p);
+}
+function renderTable() {
+  if (!state) return;
+  const { position, openOrders, market, symbol, leverage } = state;
+  for (const name of ["positions", "orders"]) el(name + "-tab").setAttribute("aria-pressed", name === tableTab);
+  if (tableTab === "positions") {
+    if (!position) return emptyTable("열린 포지션이 없습니다.");
+    addTable(["Symbol", "Side", "Size", "Entry", "Mark", "Liq. Price", "Margin", "PNL / ROI", "Risk", ""], [[
+      symbol, colored(position.side + " " + leverage + "×", position.side === "LONG" ? "up" : "down"),
+      position.quantity, money(position.entryPrice), money(market.markPrice),
+      money(position.liquidationPrice), money(position.margin) + " USDT",
+      colored(signed(position.unrealizedPnl) + " / " + signed(position.roiPercent) + "%", tone(position.unrealizedPnl)),
+      money(position.marginRatioPercent) + "%", tableButton("Close", "close"),
+    ]]);
+  } else {
+    if (!openOrders.length) return emptyTable("미체결 주문이 없습니다.");
+    addTable(["Symbol", "Side", "Type", "Size", "Price", "Reserved", "Created (UTC)", ""], openOrders.map(order => [
+      symbol, colored(order.side, order.side === "BUY" ? "up" : "down"), order.type + (order.reduceOnly ? " · Reduce Only" : ""),
+      order.quantity, money(order.limitPrice), money(order.reservedAmount) + " USDT",
+      order.createdSimTime.slice(11, 16), tableButton("Cancel", order.id),
+    ]));
+  }
+}
+for (const name of ["positions", "orders"]) el(name + "-tab").addEventListener("click", () => {
+  tableTab = name;
+  renderTable();
+  toggleControls();
+});
+el("table").addEventListener("click", event => {
+  const action = event.target.closest("button")?.dataset.action;
+  if (action === "close") closePosition();
+  else if (action) void command("/orders/" + action + "/cancel", "POST", {}, "주문을 취소했습니다.");
+});
 
-// ===== 시작 =====
-$("available").textContent = money(balance) + " USDT";
-document.querySelectorAll(".money").forEach((b) => { b.textContent = money(balance) + " USDT"; });
-window.addEventListener("resize", drawChart);
-render();
+async function loadChart() {
+  const token = ++chartToken;
+  const requestedInterval = interval;
+  try {
+    const data = await api(path + "/candles?limit=1000&interval=" + requestedInterval);
+    if (token === chartToken) chart.update(data.candles);
+  } catch (error) {
+    if (token === chartToken) connectMessage(errorMessage(error));
+  }
+}
+el("intervals").addEventListener("click", event => {
+  const button = event.target.closest("button[data-interval]");
+  if (!button || button.dataset.interval === interval) return;
+  interval = button.dataset.interval;
+  pressed("intervals", "interval", interval);
+  chart.reset();
+  void loadChart();
+});
+
+function orderDraft(side) {
+  return {
+    side, type: orderType, quantity: el("quantity").value,
+    ...(orderType === "LIMIT" ? { limitPrice: el("price").value } : {}),
+  };
+}
+function scheduleQuote() {
+  clearTimeout(quoteTimer);
+  const token = ++quoteToken;
+  quoteTimer = setTimeout(async () => {
+    if (!state || state.status === "ENDED" || !connected || Number(el("quantity").value) <= 0 ||
+        (orderType === "LIMIT" && Number(el("price").value) <= 0)) {
+      if (token === quoteToken) showQuote(null, null);
+      return;
+    }
+    try {
+      const [long, short] = await Promise.all(["BUY", "SELL"].map(side => api(path + "/orders/quote", "POST", orderDraft(side))));
+      if (token === quoteToken) showQuote(long, short);
+    } catch {
+      if (token === quoteToken) showQuote(null, null);
+    }
+  }, 130);
+}
+function showQuote(long, short) {
+  const pair = key => [long?.[key], short?.[key]].map(value => value == null ? "—" : money(value)).join(" / ");
+  setText("quote-liq", pair("estimatedLiquidationPrice"));
+  setText("quote-cost", pair("requiredMargin"));
+  setText("quote-fee", pair("estimatedFee"));
+}
+
+el("order-types").addEventListener("click", event => {
+  const button = event.target.closest("button[data-type]");
+  if (!button) return;
+  orderType = button.dataset.type;
+  pressed("order-types", "type", orderType);
+  el("price-field").hidden = orderType !== "LIMIT";
+  el("price").required = orderType === "LIMIT";
+  if (orderType === "LIMIT" && !el("price").value && state) el("price").value = state.market.lastPrice;
+  scheduleQuote();
+});
+for (const field of ["price", "quantity"]) el(field).addEventListener("input", () => {
+  if (field === "quantity") el("size-range").value = 0;
+  scheduleQuote();
+});
+el("size-range").addEventListener("input", () => {
+  if (!state) return;
+  const last = Number(state.market.lastPrice);
+  const price = orderType === "LIMIT" ? Math.max(last, Number(el("price").value)) : last;
+  const max = Number(state.account.availableBalance) / (price * (1 / state.leverage + 0.0004));
+  const steps = Math.floor(max * Number(el("size-range").value) * 10);
+  el("quantity").value = steps ? (steps / 1000).toFixed(3) : "";
+  scheduleQuote();
+});
+el("quantity").required = true;
+
+async function command(url, method, payload, success, inDialog = false) {
+  if (busy || !connected || !state || state.status === "ENDED") return false;
+  busy = true;
+  toggleControls();
+  try {
+    const response = await api(path + url, method, { ...payload, requestId: uuid() });
+    accept(response.state ?? response);
+    if (success) orderMessage(response.order?.status === "OPEN" ? "지정가 주문이 등록되었습니다." : success);
+    return true;
+  } catch (error) {
+    if (inDialog) setText("dialog-error", errorMessage(error));
+    else orderMessage(errorMessage(error), true);
+    return false;
+  } finally {
+    busy = false;
+    toggleControls();
+  }
+}
+el("order-form").addEventListener("submit", event => {
+  event.preventDefault();
+  if (event.submitter?.value) void command("/orders", "POST", orderDraft(event.submitter.value), "주문이 체결되었습니다.");
+});
+const dialog = el("dialog");
+function showDialog(title, content, button, action, { cancel = true, cancelLabel = "Cancel" } = {}) {
+  setText("dialog-title", title);
+  el("dialog-content").innerHTML = content;
+  setText("dialog-error", "");
+  setText("dialog-submit", button);
+  setText("dialog-cancel", cancelLabel);
+  el("dialog-cancel").hidden = !cancel;
+  el("dialog-x").hidden = !cancel;
+  dialogAction = action;
+  if (!dialog.open) dialog.showModal();
+}
+for (const id of ["dialog-x", "dialog-cancel"]) el(id).addEventListener("click", () => { if (!busy) dialog.close(); });
+dialog.addEventListener("cancel", event => { if (busy || displayedResult) event.preventDefault(); });
+el("dialog-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (busy || !dialogAction) return;
+  const button = el("dialog-submit");
+  button.disabled = true;
+  try {
+    if (await dialogAction()) dialog.close();
+    if (pendingResult) { pendingResult = false; showResult(); }
+  } finally {
+    button.disabled = false;
+  }
+});
+
+el("isolated").addEventListener("click", () => showDialog("Isolated Margin",
+  "<p>격리 모드에서는 포지션에 배정한 증거금을 기준으로 청산을 판정합니다.</p>", "확인", () => true, { cancel: false }));
+el("leverage").addEventListener("click", () => {
+  if (state.position || state.openOrders.length) {
+    orderMessage("포지션과 미체결 주문을 정리한 뒤 배율을 변경하세요.", true);
+    return;
+  }
+  showDialog("Leverage", `<label>배율 <input id="leverage-value" type="number" min="1" max="105" step="1" value="${state.leverage}" required></label>
+    <label><span class="visually-hidden">레버리지 배율</span><input id="leverage-range" type="range" min="1" max="105" value="${state.leverage}"></label>
+    <div class="range-labels"><span>1×</span><span>53×</span><span>105×</span></div>`,
+  "Confirm", () => command("/settings", "PATCH", { marginMode: "ISOLATED", leverage: Number(el("leverage-value").value) }, "배율을 변경했습니다.", true));
+  el("leverage-range").oninput = event => { el("leverage-value").value = event.target.value; };
+  el("leverage-value").oninput = event => { el("leverage-range").value = event.target.value; };
+});
+
+function closePosition() {
+  if (!state.position) return;
+  const side = state.position.side === "LONG" ? "SELL" : "BUY";
+  showDialog("Close Position", `<label>수량 <input id="close-quantity" type="number" min="0.001" max="${Number(state.position.quantity)}" step="0.001" value="${Number(state.position.quantity)}" required></label>
+    <label>주문 유형 <select id="close-type"><option value="MARKET">Market</option><option value="LIMIT">Limit</option></select></label>
+    <label id="close-price-field" hidden>지정가 (USDT) <input id="close-price" type="number" min="0.1" step="0.1" value="${Number(state.market.lastPrice)}"></label>`,
+  "Close Position", () => {
+    const type = el("close-type").value;
+    return command("/orders", "POST", {
+      side, type, quantity: el("close-quantity").value, reduceOnly: true,
+      ...(type === "LIMIT" ? { limitPrice: el("close-price").value } : {}),
+    }, "포지션 종료 주문이 체결되었습니다.", true);
+  });
+  el("close-type").onchange = event => {
+    const limit = event.target.value === "LIMIT";
+    el("close-price-field").hidden = !limit;
+    el("close-price").required = limit;
+  };
+}
+el("end").addEventListener("click", () => showDialog("End Simulation",
+  "<p>미체결 주문은 취소되고 열린 포지션은 현재 가격으로 정리됩니다.</p>",
+  "Confirm End", () => command("/finish", "POST", {}, "", true), { cancelLabel: "Continue Trading" }));
+
+function showResult() {
+  displayedResult = true;
+  const reason = { USER_ENDED: "사용자 종료", LIQUIDATED: "강제 청산", TIME_EXPIRED: "시간 만료" }[state.ended.reason];
+  showDialog("Simulation Ended", `<p>${reason}</p>
+    <p class="result"><span>Initial Seed</span><strong>${money(state.initialSeed)} USDT</strong></p>
+    <p class="result"><span>Final Balance</span><strong>${money(state.ended.finalBalance)} USDT</strong></p><p>수익률 ${signed(state.ended.profitRate)}% · 전적 저장 완료</p>`,
+  "Back to Home", () => { location.href = "/main.html"; return true; }, { cancel: false });
+}
+
+async function poll() {
+  try {
+    const next = await api(path);
+    const restored = !connected;
+    connected = true;
+    connectMessage("");
+    accept(next);
+    if (restored) { void loadChart(); scheduleQuote(); }
+  } catch (error) {
+    connected = false;
+    connectMessage(errorMessage(error));
+    toggleControls();
+  }
+  if (state?.status !== "ENDED") setTimeout(poll, 850);
+}
+
+async function init() {
+  if (!id) return location.replace("/main.html");
+  el("simulation").hidden = false;
+  el("header-market").hidden = false;
+  toggleControls();
+  try {
+    accept(await api(path));
+    if (state.status !== "ENDED") setTimeout(poll, 850);
+  } catch (error) {
+    connectMessage(errorMessage(error));
+    if (error.code !== "NOT_FOUND") setTimeout(poll, 1200);
+  }
+}
+
+void init();
